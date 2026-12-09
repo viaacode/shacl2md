@@ -61,6 +61,13 @@ def generate(
             help="Crosslink between graphs",
         ),
     ] = False,
+    diagram_renderer: Annotated[
+        str, typer.Option("--diagram_renderer", "--diagram-renderer", help="Diagram renderer: plantuml or mermaid"),
+    ] = "plantuml",
+    plantuml_command: Annotated[
+        List[str], typer.Option("--plantuml_command", "--plantuml-command",
+                               help="Command argument; repeat for java, -jar, and the jar path"),
+    ] = ["plantuml"],
     jekyll_parent_page: Annotated[
         Optional[str],
         typer.Option(
@@ -106,6 +113,8 @@ def generate(
         jekyll_layout=jekyll_layout,
         jekyll_nav_order=jekyll_nav_order,
         ontology_graphs=ontology_files,
+        diagram_renderer=diagram_renderer,
+        plantuml_command=plantuml_command,
     )
     shacl2md_generator.generate(**shacl_files_dict)
 

@@ -1,0 +1,15 @@
+site_name: SHACL reference example
+use_directory_urls: true
+markdown_extensions:
+  - fenced_code
+  - tables
+  - footnotes
+extra_javascript:
+  - reference/assets/shacl2md/diagrams.js
+extra_css:
+  - reference/assets/shacl2md/diagrams.css
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn

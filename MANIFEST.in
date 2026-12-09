@@ -1,1 +1,2 @@
 include shacl2md/templates/*
+include shacl2md/assets/*

@@ -1,0 +1,6 @@
+@prefix ex: <https://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:OrganizationShape a sh:NodeShape ; sh:targetClass ex:Organization .
+ex:Organization a rdfs:Class ; rdfs:label "Organization"@en, "Organisatie"@nl .

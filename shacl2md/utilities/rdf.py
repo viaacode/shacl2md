@@ -34,7 +34,7 @@ class RDFClass:
         self.lang: str = lang
         self.iri: str = iri
         self.shortname = shortname
-        self.label = label if label is not None else shortname.split(":", 1)[1]
+        self.label = label if label is not None else shortname.rsplit(":", 1)[-1]
         self.description = description
         self.properties = []
         self.subclasses = []
@@ -117,7 +117,8 @@ class RDFClass:
         for row in g.query(
             GET_CLASS, initBindings={"lang": Literal(self.lang), "iri": self.iri}
         ):
-            self.label = row.label
+            if row.label is not None:
+                self.label = row.label
             self.description = row.description
 
     def check_crosslink(self, g: Graph, g_crosslinks: List[Graph] = []):
