@@ -41,6 +41,8 @@ WHERE {
 
 GET_CLASS = f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SELECT DISTINCT ?label ?description
 WHERE {{
     ?shape a sh:NodeShape ;
@@ -58,6 +60,7 @@ WHERE {{
 """
 
 GET_CLASSES = f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -107,7 +110,10 @@ ORDER BY ?label
 """
 
 GET_PROPERTIES = f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX schema: <http://schema.org/>
 SELECT DISTINCT ?shape ?iri ?label ?description ?min ?max ?kind ?uniqueLang
 WHERE {{
@@ -150,6 +156,8 @@ ORDER BY ?label
 """
 
 GET_DATATYPES = f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 SELECT DISTINCT ?iri ?label ?type ?kind
 WHERE {{
@@ -166,6 +174,8 @@ WHERE {{
 """
 
 GET_VALUES = f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 PREFIX schema: <http://schema.org/>
 SELECT ?iri ?label
