@@ -1,6 +1,16 @@
 @startuml
-skinparam shadowing false
+!theme vibrant
 skinparam classFontSize 14
+!define LIGHTORANGE
+skinparam componentStyle uml2
+skinparam wrapMessageWidth 1000
+skinparam wrapWidth 1000
+' skinparam ArrowColor #Maroon
+' Remove shadows
+skinparam shadowing false
+'skinparam linetype polyline
+skinparam ArrowMessageAlignment left
+top to bottom direction
 {% for node in nodes %}
 class "{{ node.label|puml }} ({{ node.shortname|puml }})" as {{ node.id }} [[{{ node.svg_href }}]]
 {% endfor %}
