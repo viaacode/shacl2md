@@ -15,6 +15,7 @@ import sys
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lxml import etree
 from pyshacl import validate
+from pyshacl.errors import ValidationFailure
 from rdflib.graph import Graph
 from rdflib.namespace import Namespace, DCTERMS, OWL, RDF
 from rdflib.term import Literal, URIRef
@@ -147,6 +148,8 @@ class Generator:
                     g += shacl_filename_or_graph
                     for name, uri in shacl_filename_or_graph.namespaces():
                         g.bind(name, uri)
+            if self.shacl_shacl_validation and not self.validate(g):
+                raise ValidationFailure(f"SHACL validation failed for graph {shacl!r}")
             self.graphs[shacl] = g
             self.document_subjects[shacl] = next(
                 g.subjects(RDF.type, OWL.Ontology), None
@@ -174,10 +177,20 @@ class Generator:
             for lang in self.languages:
                 shacl_graph = ShaclGraph(shacl, lang, self)
                 shacl_graphs.append(shacl_graph)
-            if self.shacl_shacl_validation:
-                shacl_graph.validate()
 
         return shacl_graphs
+
+    def validate(self, graph: Graph):
+        """Check a graph against SHACL before creating documentation files."""
+        conforms, _, results_text = validate(
+            graph,
+            shacl_graph="http://www.w3.org/ns/shacl-shacl",
+            abort_on_first=True,
+            allow_infos=True,
+            allow_warnings=True,
+        )
+        self.logger.info(f"* {results_text}")
+        return conforms
 
 
 class ShaclMarkdownGenerator(Generator):
@@ -651,12 +664,4 @@ class ShaclGraph:
         """
         Validate the SHACL graph against the SHACL specification.
         """
-        r = validate(
-            self.graph,
-            shacl_graph="http://www.w3.org/ns/shacl-shacl",
-            abort_on_first=True,
-            allow_infos=True,
-            allow_warnings=True,
-        )
-        conforms, results_graph, results_text = r
-        self.generator.logger.info(f"* {results_text}")
+        return self.generator.validate(self.graph)
