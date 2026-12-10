@@ -12,25 +12,6 @@ def _localized(subject, predicate, variable):
     }}"""
 
 
-GET_DOC_MD = """
-PREFIX owl: <http://www.w3.org/2002/07/owl#>
-PREFIX dct: <http://purl.org/dc/terms/>
-PREFIX pav: <http://purl.org/pav/>
-SELECT DISTINCT ?title ?created ?modified ?description ?version
-WHERE {
-    ?doc dct:title ?title; a owl:Ontology.
-    FILTER(lang(?title) = ?lang)
-    OPTIONAL { ?doc dct:created ?created. }
-    OPTIONAL { ?doc dct:modified ?modified. }
-    OPTIONAL { ?doc pav:version ?version. }
-    OPTIONAL {
-        ?doc dct:description ?description.
-        FILTER(lang(?description) = ?lang)
-    }
-}
-LIMIT 1
-"""
-
 GET_AUTHORS = prepareQuery("""
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX schema: <https://schema.org/>
