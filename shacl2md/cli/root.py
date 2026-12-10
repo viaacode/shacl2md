@@ -89,6 +89,9 @@ def generate(
             help="The navigation order for the Jekyll documentation",
         ),
     ] = 1,
+    no_imports: Annotated[
+        bool, typer.Option("--no-imports", help="Disable loading ontologies referenced by owl:imports"),
+    ] = False,
 ):
     shacl_files_dict = {}
     try:
@@ -115,6 +118,7 @@ def generate(
         ontology_graphs=ontology_files,
         diagram_renderer=diagram_renderer,
         plantuml_command=plantuml_command,
+        no_imports=no_imports,
     )
     shacl2md_generator.generate(**shacl_files_dict)
 

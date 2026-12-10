@@ -2,11 +2,10 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 from lxml import html
-from rdflib import Graph, Namespace
+from rdflib import Graph
 from typer.testing import CliRunner
 
 from shacl2md import ShaclMarkdownGenerator, ShaclSnippetGenerator
@@ -141,6 +140,64 @@ def test_cli_and_snippets(tmp_path):
     snippets = ShaclSnippetGenerator(["en"], str(tmp_path / "snippets"))
     snippets.generate(people=str(EXAMPLES / "models/people.ttl"))
     assert json.loads((tmp_path / "snippets/people.code-snippets").read_text())
+
+
+@pytest.mark.parametrize("generator_class", [ShaclMarkdownGenerator, ShaclSnippetGenerator])
+@pytest.mark.parametrize("no_imports", [False, True])
+def test_ontology_imports(tmp_path, monkeypatch, generator_class, no_imports):
+    from rdflib import Literal, URIRef
+    from rdflib.namespace import OWL, RDFS
+
+    first, second = tmp_path / "first.ttl", tmp_path / "second.ttl"
+    first.write_text(f'<urn:first> <{OWL.imports}> <{second.as_uri()}> .')
+    second.write_text(f'<urn:second> <{OWL.imports}> <{first.as_uri()}>; <{RDFS.label}> "Imported" .')
+    shapes = Graph()
+    shapes.add((URIRef("urn:shapes"), OWL.imports, URIRef(first.as_uri())))
+    explicit = (URIRef("urn:explicit"), RDFS.label, Literal("Explicit"))
+    calls = []
+    parse = Graph.parse
+
+    def track_parse(self, source, *args, **kwargs):
+        calls.append(source)
+        return parse(self, source, *args, **kwargs)
+
+    monkeypatch.setattr(Graph, "parse", track_parse)
+    generator = generator_class(["en"], ontology_graphs=[Graph().add(explicit)], no_imports=no_imports)
+    generator.add_shacl_graphs(first=shapes, second=shapes)
+    generator.add_shacl_graphs(third=shapes)
+    imported = (URIRef("urn:second"), RDFS.label, Literal("Imported"))
+    for graph in generator.graphs.values():
+        assert explicit in graph
+        assert (imported in graph) == (not no_imports)
+    assert sorted(calls) == ([] if no_imports else sorted([first.as_uri(), second.as_uri()]))
+
+
+@pytest.mark.parametrize("contents", [None, "invalid Turtle"])
+def test_ontology_import_failure_warns_and_continues(tmp_path, caplog, contents):
+    from rdflib import Literal, URIRef
+    from rdflib.namespace import OWL, RDFS
+
+    failed = tmp_path / "failed.ttl"
+    if contents is not None:
+        failed.write_text(contents)
+    valid = tmp_path / "valid.ttl"
+    valid.write_text(f'<urn:valid> <{RDFS.label}> "Imported" .')
+    shapes = Graph()
+    for path in (failed, valid):
+        shapes.add((URIRef("urn:shapes"), OWL.imports, URIRef(path.as_uri())))
+    generator = ShaclMarkdownGenerator(["en"])
+    generator.add_shacl_graphs(shapes=shapes)
+    assert (URIRef("urn:valid"), RDFS.label, Literal("Imported")) in generator.get_graph("shapes")
+    assert "Could not import ontology" in caplog.text
+    assert failed.as_uri() in caplog.text
+
+
+def test_cli_no_imports(tmp_path):
+    shapes = tmp_path / "shapes.ttl"
+    shapes.write_text('<urn:shapes> <http://www.w3.org/2002/07/owl#imports> <missing.ttl> .')
+    result = CliRunner().invoke(app, ["generate", f"shapes:{shapes}", "-l", "en",
+        "-o", str(tmp_path / "docs"), "--diagram-renderer", "mermaid", "--no-imports"])
+    assert result.exit_code == 0, result.output
 
 
 def test_import_does_not_download():

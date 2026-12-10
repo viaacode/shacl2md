@@ -67,11 +67,14 @@ class Generator:
         shacl_shacl_validation: bool = False,
         ontology_graphs: List[Union[str, Graph]] = None,
         logger: Logger = None,
+        no_imports: bool = False,
     ):
         self.output_dir: str = output_dir
         self.shacl_shacl_validation: bool = shacl_shacl_validation
         self.graphs: dict = {}
         self.document_subjects = {}
+        self.no_imports = no_imports
+        self._imported_ontologies = set()
         self.ontology_graph: Graph = Graph(
             identifier="ontology_graph", bind_namespaces="none"
         )
@@ -141,6 +144,20 @@ class Generator:
                         g.bind(name, uri)
             self.graphs[shacl] = g
             self.document_subjects[shacl] = next(g.subjects(RDF.type, OWL.Ontology), None)
+            if not self.no_imports:
+                pending = set(g.objects(None, OWL.imports))
+                while pending:
+                    ontology = pending.pop()
+                    if ontology in self._imported_ontologies:
+                        continue
+                    try:
+                        imported = Graph(bind_namespaces="none").parse(str(ontology))
+                    except Exception as error:
+                        self.logger.warning("Could not import ontology %s: %s", ontology, error)
+                        continue
+                    self.add_ontology_graph(imported)
+                    self._imported_ontologies.add(ontology)
+                    pending.update(imported.objects(None, OWL.imports))
 
         for graph in self.graphs.values():
             graph += self.ontology_graph
@@ -169,6 +186,7 @@ class ShaclMarkdownGenerator(Generator):
         logger: Logger = None,
         diagram_renderer: str = "plantuml",
         plantuml_command: List[str] = None,
+        no_imports: bool = False,
     ):
         """
         A shacl markdown generator object.
@@ -186,9 +204,11 @@ class ShaclMarkdownGenerator(Generator):
             logger (Logger, optional): logging.Logger. Defaults to None.
             diagram_renderer (str, optional): "plantuml" (default) or "mermaid".
             plantuml_command (List[str], optional): Command arguments, resolved from the working directory.
+            no_imports (bool, optional): Disable loading owl:imports. Defaults to False.
         """
         super().__init__(
-            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger
+            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger,
+            no_imports=no_imports,
         )
         self.version_directory: bool = version_directory
         self.crosslink_between_graphs: bool = crosslink_between_graphs
@@ -283,6 +303,7 @@ class ShaclSnippetGenerator(Generator):
         shacl_shacl_validation: bool = False,
         ontology_graphs: List[Union[str, Graph]] = None,
         logger: Logger = None,
+        no_imports: bool = False,
     ):
         """
         A shacl snippet generator object.
@@ -293,9 +314,11 @@ class ShaclSnippetGenerator(Generator):
             shacl_shacl_validation (bool, optional): Validate the SHACL files against the SHACL specification. Defaults to False.
             ontology_graphs (List[str | Graph], optional): List of ontology files or Graphs, to include with the SHACL shapes, e.g., class definitions or reasoning. Defaults to [].
             logger (Logger, optional): logging.Logger. Defaults to None.
+            no_imports (bool, optional): Disable loading owl:imports. Defaults to False.
         """
         super().__init__(
-            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger
+            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger,
+            no_imports=no_imports,
         )
 
     def generate(self, **shacls):

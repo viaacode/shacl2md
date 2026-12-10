@@ -44,6 +44,21 @@ nav:
   - Organizations: reference/organizations/en/index.md
 ```
 
+## Ontology imports
+
+Ontologies referenced by `owl:imports` in the SHACL shapes are loaded automatically, including their own imports. Each successfully imported ontology is loaded once per generator instance, and circular imports are supported. Imported triples enrich all named SHACL graphs.
+
+If an ontology cannot be retrieved or parsed, the generator logs a warning containing its URI and the error, then continues with the remaining imports and documentation generation.
+
+Pass `--no-imports` to disable automatic imports:
+
+```sh
+shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
+  --diagram-renderer mermaid --no-imports
+```
+
+Explicit ontology inputs supplied with `--ontology_file` or the Python API's `ontology_graphs` are still included when automatic imports are disabled.
+
 ## Renderers
 
 `--diagram-renderer plantuml` is the default. Install a PlantUML executable and its rendering prerequisites (normally Java and Graphviz), or supply a command as repeated arguments:
@@ -72,6 +87,7 @@ reference = ShaclMarkdownGenerator(
     version_directory=True,
     crosslink_between_graphs=True,
     ontology_graphs=["examples/models/vocabulary.ttl"],
+    no_imports=False,  # Set True to skip automatic owl:imports loading.
     diagram_renderer="mermaid",  # or "plantuml" (the default)
     # plantuml_command=["java", "-jar", "tools/plantuml.jar"],
 )
@@ -83,7 +99,7 @@ reference.generate(
 
 Each named graph accepts one input or a list of inputs, including `rdflib.Graph` objects. For the CLI, combine multiple files for one graph with commas: `people:models/a.ttl,models/b.ttl`. Local paths use the current working directory. RDFS inputs enrich SHACL documentation; they do not produce standalone RDFS pages.
 
-Options for languages, ontology inputs, validation, version directories, crosslinking, and excluded graphs are available. `ShaclSnippetGenerator` is available from `shacl2md.generator` and `shacl2md`.
+Options for languages, ontology inputs, validation, version directories, crosslinking, and excluded graphs are available. `ShaclSnippetGenerator` is available from `shacl2md.generator` and `shacl2md`. Both generators accept `no_imports=True` to disable automatic ontology imports.
 
 > [!NOTE]
 > The library used to work for Jekyll, hence options `jekyll_parent_page`, `jekyll_layout`, and `jekyll_nav_order` remain accepted for compatibility but no longer add Jekyll front matter to generated pages. 
