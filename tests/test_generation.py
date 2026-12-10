@@ -46,6 +46,11 @@ def test_mermaid_mkdocs_links_and_assets(tmp_path, make_generator, directory_url
     site = build_site(tmp_path, directory_urls)
     page_path = site / "reference" / ("1.0/people/en/index.html" if version else "people/en/index.html")
     page = html.fromstring(page_path.read_text())
+    for language in ("en", "nl"):
+        localized_page = html.fromstring(page_path.parent.with_name(language).joinpath("index.html").read_text())
+        namespace_table, = localized_page.xpath('//table[thead/tr/th[1][text()="Prefix"]]')
+        assert namespace_table.xpath('.//th/text()') == ["Prefix", "URI"]
+        assert namespace_table.xpath('.//tr[td[1][text()="ex"]]/td[2]/a/@href') == ["https://example.org/"]
     assert page.xpath('//pre/code[@class="language-mermaid"]')[0].text.rstrip("\n") == fenced_source
     hrefs = page.xpath("//a/@href")
     assert any(href.endswith("/organizations/en/#" + identifier("https://example.org/Organization"))

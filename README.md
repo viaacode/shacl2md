@@ -17,10 +17,12 @@ mkdocs build --strict -f examples/mkdocs.yml
 
 Run these commands from the repository root to build the included example. Run `mkdocs serve -f examples/mkdocs.yml` to preview it. Regenerate the reference pages after changing the RDF inputs; `mkdocs serve` does not run shacl2md automatically.
 
-For your own project, choose an output directory **inside** MkDocs' `docs_dir` and add the following to `mkdocs.yml` (paths are relative to `docs_dir`):
+For your own project, choose an output directory **inside** MkDocs' `docs_dir` and add the following to `mkdocs.yml`. The hook path is relative to `mkdocs.yml`; JavaScript and CSS paths are relative to `docs_dir`. This example uses the default `docs_dir: docs`:
 
 ```yaml
 site_name: My SHACL reference
+hooks:
+  - docs/reference/assets/shacl2md/hook.py
 markdown_extensions:
   - fenced_code
   - tables
@@ -31,7 +33,25 @@ extra_css:
   - reference/assets/shacl2md/diagrams.css
 ```
 
-The generator copies its packaged browser assets to `<output_dir>/assets/shacl2md/`. Register these assets once in the site configuration, for either renderer. No Jekyll includes or other diagram plugins are needed. Mermaid source uses standard fenced `mermaid` code blocks; separate JSON metadata supplies the documentation links. Enable `fenced_code` so MkDocs preserves these blocks for the initializer. The initializer handles normal page loads and content inserted during client-side navigation, and only touches shacl2md diagrams.
+The generator copies its packaged browser assets and MkDocs hook to `<output_dir>/assets/shacl2md/`. Register them once in the site configuration, for either renderer. Generate the reference pages before building or serving the site so the hook file exists. 
+
+The `on_page_content` hook can add something like the namespace table's `preview-table` wrapper after Markdown renders to HTML. 
+
+```python
+# hook.py
+import re
+
+def on_page_content(html, **kwargs):
+    return re.sub(
+        r"<!-- shacl2md-namespaces -->\s*(<table>.*?</table>)",
+        r'<div class="preview-table">\1</div>',
+        html,
+        flags=re.DOTALL,
+    )
+```
+
+
+No Jekyll includes or other diagram plugins are needed. Mermaid source uses standard fenced `mermaid` code blocks; separate JSON metadata supplies the documentation links. Enable `fenced_code` so MkDocs preserves these blocks for the initializer. The initializer handles normal page loads and content inserted during client-side navigation, and only touches shacl2md diagrams.
 
 Pages use `<output_dir>/<graph>/<language>/index.md`. With `--version_directory`, a graph with version metadata uses `<output_dir>/<version>/<graph>/<language>/index.md`; a graph without it keeps the unversioned path. A missing title falls back to the graph name, and missing metadata is omitted. Both values of MkDocs' `use_directory_urls` are supported. Class anchors use stable identifiers derived from IRIs, independently of labels and languages.
 

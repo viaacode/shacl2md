@@ -327,7 +327,7 @@ class ShaclMarkdownGenerator(Generator):
         assets = Path(self.output_dir) / "assets" / "shacl2md"
         assets.mkdir(parents=True, exist_ok=True)
         for asset in (Path(__file__).parent / "assets").iterdir():
-            if asset.suffix in {".js", ".css"}:
+            if asset.suffix in {".js", ".css"} or asset.name == "tables.py":
                 shutil.copyfile(asset, assets / asset.name)
         for shacl_graph in self.pages.values():
             shacl_graph.generate_md()
