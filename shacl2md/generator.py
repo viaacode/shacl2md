@@ -33,7 +33,11 @@ def identifier(iri):
 def markdown_text(value):
     # Keep metadata inside its Markdown table cell or link label.
     value = html.escape(str(value if value is not None else ""), quote=False)
-    return re.sub(r"([\\\[\]`*_{}|])", r"\\\1", value).replace("\n", "<br>").replace("\r", "")
+    return (
+        re.sub(r"([\\\[\]`*_{}|])", r"\\\1", value)
+        .replace("\n", "<br>")
+        .replace("\r", "")
+    )
 
 
 def mermaid_text(value):
@@ -42,7 +46,9 @@ def mermaid_text(value):
 
 
 def plantuml_text(value):
-    return "".join(c if c.isalnum() or c in " .,:_-" else f"<U+{ord(c):04X}>" for c in str(value))
+    return "".join(
+        c if c.isalnum() or c in " .,:_-" else f"<U+{ord(c):04X}>" for c in str(value)
+    )
 
 
 def uri(value):
@@ -88,14 +94,13 @@ class Generator:
         for language in languages:
             path_component(language)
         if logger is None:
-            self.logger: Logger = getLogger(__name__) 
+            self.logger: Logger = getLogger(__name__)
             # also log to stdout using StreamHandler
             self.logger.setLevel(INFO)
             if not self.logger.handlers:
                 self.logger.addHandler(StreamHandler(sys.stdout))
         else:
             self.logger: Logger = logger
-            
 
     def add_ontology_graph(self, ontology_graph: Union[str, Graph]):
         """
@@ -131,7 +136,7 @@ class Generator:
         # parse shacl files to graphs
         for shacl, shacl_filename_or_graphs in shacls.items():
             g = Graph(identifier=shacl, bind_namespaces="none")
-            
+
             if not isinstance(shacl_filename_or_graphs, list):
                 shacl_filename_or_graphs = [shacl_filename_or_graphs]
 
@@ -143,7 +148,9 @@ class Generator:
                     for name, uri in shacl_filename_or_graph.namespaces():
                         g.bind(name, uri)
             self.graphs[shacl] = g
-            self.document_subjects[shacl] = next(g.subjects(RDF.type, OWL.Ontology), None)
+            self.document_subjects[shacl] = next(
+                g.subjects(RDF.type, OWL.Ontology), None
+            )
             if not self.no_imports:
                 pending = set(g.objects(None, OWL.imports))
                 while pending:
@@ -153,7 +160,9 @@ class Generator:
                     try:
                         imported = Graph(bind_namespaces="none").parse(str(ontology))
                     except Exception as error:
-                        self.logger.warning("Could not import ontology %s: %s", ontology, error)
+                        self.logger.warning(
+                            "Could not import ontology %s: %s", ontology, error
+                        )
                         continue
                     self.add_ontology_graph(imported)
                     self._imported_ontologies.add(ontology)
@@ -207,7 +216,11 @@ class ShaclMarkdownGenerator(Generator):
             no_imports (bool, optional): Disable loading owl:imports. Defaults to False.
         """
         super().__init__(
-            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger,
+            languages,
+            output_dir,
+            shacl_shacl_validation,
+            ontology_graphs,
+            logger,
             no_imports=no_imports,
         )
         self.version_directory: bool = version_directory
@@ -218,17 +231,26 @@ class ShaclMarkdownGenerator(Generator):
         if diagram_renderer not in {"plantuml", "mermaid"}:
             raise ValueError("diagram_renderer must be 'plantuml' or 'mermaid'")
         self.diagram_renderer = diagram_renderer
-        self.plantuml_command = ["plantuml"] if plantuml_command is None else plantuml_command
-        if (not isinstance(self.plantuml_command, (list, tuple)) or not self.plantuml_command
-                or not all(isinstance(arg, str) and arg for arg in self.plantuml_command)):
-            raise ValueError("plantuml_command must be a nonempty list of command arguments")
+        self.plantuml_command = (
+            ["plantuml"] if plantuml_command is None else plantuml_command
+        )
+        if (
+            not isinstance(self.plantuml_command, (list, tuple))
+            or not self.plantuml_command
+            or not all(isinstance(arg, str) and arg for arg in self.plantuml_command)
+        ):
+            raise ValueError(
+                "plantuml_command must be a nonempty list of command arguments"
+            )
 
         self.env = Environment(
             loader=PackageLoader("shacl2md"),
             autoescape=select_autoescape(),
             trim_blocks=True,
         )
-        self.env.filters.update(md=markdown_text, mermaid=mermaid_text, puml=plantuml_text, uri=uri)
+        self.env.filters.update(
+            md=markdown_text, mermaid=mermaid_text, puml=plantuml_text, uri=uri
+        )
         self.template = self.env.get_template("template.md.jinja")
         self.puml_template = self.env.get_template("diagram.puml.jinja")
         self.mermaid_template = self.env.get_template("mermaid.jinja")
@@ -284,8 +306,11 @@ class ShaclMarkdownGenerator(Generator):
         for name in shacls:
             path_component(name)
         shacl_graphs: List[ShaclGraph] = self.add_shacl_graphs(**shacls)
-        self.pages = {(page.name, page.lang): page for page in shacl_graphs
-                      if page.name not in exclude and page.name != "exclude"}
+        self.pages = {
+            (page.name, page.lang): page
+            for page in shacl_graphs
+            if page.name not in exclude and page.name != "exclude"
+        }
         assets = Path(self.output_dir) / "assets" / "shacl2md"
         assets.mkdir(parents=True, exist_ok=True)
         for asset in (Path(__file__).parent / "assets").iterdir():
@@ -317,7 +342,11 @@ class ShaclSnippetGenerator(Generator):
             no_imports (bool, optional): Disable loading owl:imports. Defaults to False.
         """
         super().__init__(
-            languages, output_dir, shacl_shacl_validation, ontology_graphs, logger,
+            languages,
+            output_dir,
+            shacl_shacl_validation,
+            ontology_graphs,
+            logger,
             no_imports=no_imports,
         )
 
@@ -384,18 +413,28 @@ class ShaclGraph:
             target = self
             if self.generator.crosslink_between_graphs:
                 for page in self.generator.pages.values():
-                    if (page.lang == self.lang and
-                            any(page.graph.subjects(SHACL.targetClass, URIRef(item["iri"])))):
+                    if page.lang == self.lang and any(
+                        page.graph.subjects(SHACL.targetClass, URIRef(item["iri"]))
+                    ):
                         target = page
                         if page.name == self.name:
                             break
             item["crosslink"] = target is not self
-            relative = os.path.relpath(target.output_dir, self.output_dir).replace(os.sep, "/")
+            relative = os.path.relpath(target.output_dir, self.output_dir).replace(
+                os.sep, "/"
+            )
             prefix = "" if target is self else quote(relative, safe="/.") + "/index.md"
             item["href"] = prefix + "#" + item["id"]
             # Every generated page is index.md, which becomes index.html in both MkDocs URL modes.
-            item["svg_href"] = ("index.html" if target is self else
-                                prefix.replace("/index.md", "/index.html")) + "#" + item["id"]
+            item["svg_href"] = (
+                (
+                    "index.html"
+                    if target is self
+                    else prefix.replace("/index.md", "/index.html")
+                )
+                + "#"
+                + item["id"]
+            )
             for prop in item.get("properties", []):
                 prop["uniqueLang"] = prop["uniqueLang"] in (True, "true")
                 prop["id"] = identifier(item["iri"] + " " + prop["iri"])
@@ -422,19 +461,40 @@ class ShaclGraph:
         code = self.generator.puml_template.render(classes=classes, nodes=nodes)
         directory = Path(self.output_dir)
         (directory / f"{self.name}-diagram.puml").write_text(code, encoding="utf-8")
-        command = list(self.generator.plantuml_command) + ["-tsvg", "-pipe", "-charset", "UTF-8"]
+        command = list(self.generator.plantuml_command) + [
+            "-tsvg",
+            "-pipe",
+            "-charset",
+            "UTF-8",
+        ]
         try:
-            result = subprocess.run(command, input=code.encode("utf-8"), capture_output=True, check=True)
-            parser = etree.XMLParser(ns_clean=True, remove_comments=True, resolve_entities=False,
-                                     no_network=True)
+            result = subprocess.run(
+                command, input=code.encode("utf-8"), capture_output=True, check=True
+            )
+            parser = etree.XMLParser(
+                ns_clean=True,
+                remove_comments=True,
+                resolve_entities=False,
+                no_network=True,
+            )
             svg = etree.fromstring(result.stdout, parser)
             if svg.tag != "{http://www.w3.org/2000/svg}svg":
                 raise ValueError("command did not produce an SVG diagram")
-        except (OSError, subprocess.CalledProcessError, ValueError, etree.XMLSyntaxError) as error:
-            detail = (error.stderr.decode("utf-8", errors="replace")
-                      if isinstance(error, subprocess.CalledProcessError) else str(error))
-            raise RuntimeError(f"PlantUML rendering failed for {self.name!r}. "
-                               f"Check plantuml_command {self.generator.plantuml_command!r}: {detail}") from error
+        except (
+            OSError,
+            subprocess.CalledProcessError,
+            ValueError,
+            etree.XMLSyntaxError,
+        ) as error:
+            detail = (
+                error.stderr.decode("utf-8", errors="replace")
+                if isinstance(error, subprocess.CalledProcessError)
+                else str(error)
+            )
+            raise RuntimeError(
+                f"PlantUML rendering failed for {self.name!r}. "
+                f"Check plantuml_command {self.generator.plantuml_command!r}: {detail}"
+            ) from error
         svg.attrib.pop("style", None)
         svg.attrib.pop("width", None)
         svg.attrib.pop("height", None)
@@ -450,20 +510,42 @@ class ShaclGraph:
         source = self.generator.mermaid_template.render(classes=classes, nodes=nodes)
         svg_text = self.generate_puml(classes, nodes) if renderer == "plantuml" else ""
         if renderer == "mermaid":
-            (directory / f"{self.name}-diagram.mmd").write_text(source, encoding="utf-8")
+            (directory / f"{self.name}-diagram.mmd").write_text(
+                source, encoding="utf-8"
+            )
         rdf_filename = f"{self.name}.shacl.ttl"
         self.graph.serialize(directory / rdf_filename, format="turtle")
         text = self.generator.template.render(
-            doc=self.doc, namespaces=list(self.namespaces), classes=classes,
-            renderer=renderer, diagramText=svg_text, diagram_source=source,
+            doc=self.doc,
+            namespaces=list(self.namespaces),
+            classes=classes,
+            renderer=renderer,
+            diagramText=svg_text,
+            diagram_source=source,
             diagram_links={node["id"]: node["svg_href"] for node in nodes},
-            rdf_filename=quote(rdf_filename), diagram_filename=quote(f"{self.name}-diagram"),
-            languages=[(lang, quote(os.path.relpath(
-                Path(self.generator.pages[self.name, lang].output_dir) / "index.md", directory), safe="/."))
-                for lang in self.generator.filter_language(self.lang)],
+            rdf_filename=quote(rdf_filename),
+            diagram_filename=quote(f"{self.name}-diagram"),
+            languages=[
+                (
+                    lang,
+                    quote(
+                        os.path.relpath(
+                            Path(self.generator.pages[self.name, lang].output_dir)
+                            / "index.md",
+                            directory,
+                        ),
+                        safe="/.",
+                    ),
+                )
+                for lang in self.generator.filter_language(self.lang)
+            ],
             labels=get_lang_labels(self.lang),
-            unique_lang=any(prop["uniqueLang"] for item in classes if not item["crosslink"]
-                            for prop in item["properties"]),
+            unique_lang=any(
+                prop["uniqueLang"]
+                for item in classes
+                if not item["crosslink"]
+                for prop in item["properties"]
+            ),
         )
         (directory / "index.md").write_text(text, encoding="utf-8")
         self.generator.logger.info(f"* File '{directory}/index.md' created")
@@ -548,16 +630,21 @@ class ShaclGraph:
             if ontology is None:
                 return None
             values = list(self.graph.objects(ontology, predicate))
-            return next((v for v in values if getattr(v, "language", None) == self.lang),
-                        next((v for v in values if not getattr(v, "language", None)), None))
+            return next(
+                (v for v in values if getattr(v, "language", None) == self.lang),
+                next((v for v in values if not getattr(v, "language", None)), None),
+            )
 
         return SimpleNamespace(
             title=value(DCTERMS.title) or self.name,
             description=value(DCTERMS.description),
-            created=value(DCTERMS.created), modified=value(DCTERMS.modified),
+            created=value(DCTERMS.created),
+            modified=value(DCTERMS.modified),
             version=value(Namespace("http://purl.org/pav/").version),
             prior_version=value(OWL.priorVersion),
-            authors=list(self.graph.query(GET_AUTHORS, initBindings={"doc": ontology})) if ontology else [],
+            authors=list(self.graph.query(GET_AUTHORS, initBindings={"doc": ontology}))
+            if ontology
+            else [],
         )
 
     def validate(self):

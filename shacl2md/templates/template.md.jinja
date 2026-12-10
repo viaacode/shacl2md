@@ -36,26 +36,31 @@
 
 ## {{ labels['Namespaces'] }}
 
+<div class="preview-table" markdown="1">
+
 | Prefix | URI |
 | :----- | :-- |
 {% for prefix, iri in namespaces|sort %}
 | {{ prefix|md }} | [{{ iri|md }}]({{ iri|uri }}) |
 {% endfor %}
 
+</div>
+
 ## {{ labels['Classes & Properties'] }}
 
-**{{ labels['Classes'] }}:** {% for class in classes %}[{{ class.label|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
+**{{ labels['Classes'] }}:** {% for class in classes %}[{{ class.label|capitalize|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
 
 {% for class in classes %}
 {% if not class.crosslink %}
-## <a id="{{ class.id }}"></a>{{ class.label|md }} <small>[({{ class.shortname|md }})]({{ class.iri|uri }})</small>
-
+## <a id="{{ class.id }}"></a>{{ class.label|capitalize|md }} <small>[({{ class.shortname|md }})]({{ class.iri|uri }})</small>
 {% for key, relatives in [('Subclass of', class.superclasses), ('Subclasses', class.subclasses)] %}
+
 {% if relatives %}
-**{{ labels[key] }}:** {% for relative in relatives %}[{{ relative.label|md }}]({{ relative.href }}){% if not loop.last %}, {% endif %}{% endfor %}
+**{{ labels[key] }}:** {% for relative in relatives %}[{{ relative.label|capitalize|md }}]({{ relative.href }}){% if not loop.last %}, {% endif %}{% endfor %}
 
 {% endif %}
 {% endfor %}
+
 {% if class.description %}
 {{ class.description|md }}
 
@@ -64,13 +69,13 @@
 | {{ labels['Property'] }} | {{ labels['Description'] }} | {{ labels['Cardinality'] }} | {{ labels['Datatype'] }} |
 | :------ | :---------- | :---------- | :------- |
 {% for property in class.properties %}
-| <a id="{{ property.id }}"></a>{{ property.label|default(property.shortname, true)|md }} <br> <small>[({{ property.shortname|md }})]({{ property.iri|uri }})</small> | {{ property.description|md }} | `{{ property.min if property.min is not none else '0' }}..{{ property.max if property.max is not none else '*' }}`{{ '[^1]' if property.uniqueLang else '' }} | {% for datatype in property.datatypes %}[{{ datatype.label|default(datatype.shortname, true)|md }}]({{ datatype.href if datatype.type == 'class' else datatype.iri|uri }}){% if not loop.last %} _{{ labels['or'] }}_ {% endif %}{% endfor %}{% if property.value_list %}<br>_{{ labels['Possible values'] }}: {% for value in property.value_list %}[{{ value.shortname|md }}]({{ value.iri|uri }}){% if not loop.last %}, {% endif %}{% endfor %}_{% endif %} |
+| <a id="{{ property.id }}"></a>{{ property.label|default(property.shortname, true)|md }} <br> <small>[({{ property.shortname|md }})]({{ property.iri|uri }})</small> | {{ property.description|md }} | `{{ property.min if property.min is not none else '0' }}..{{ property.max if property.max is not none else '*' }}`{{ '[^1]' if property.uniqueLang else '' }} | {% for datatype in property.datatypes %}{% if datatype.type == 'class' %}[{{ datatype.label|default(datatype.shortname, true)|capitalize|md }}]({{ datatype.href }}){% else %}[`{{ datatype.label|default(datatype.shortname, true)|md }}`]({{ datatype.iri|uri }}){% endif %}{% if not loop.last %} _{{ labels['or'] }}_ {% endif %}{% endfor %}{% if property.value_list %}<br>_{{ labels['Possible values'] }}: {% for value in property.value_list %}[{{ value.shortname|md }}]({{ value.iri|uri }}){% if not loop.last %}, {% endif %}{% endfor %}_{% endif %} |
 {% endfor %}
 
 {% endif %}
 {% for parent in class.superclasses %}
 {% if parent.properties %}
-_{{ labels['Properties from'] }} [{{ parent.label|md }}]({{ parent.href }}):_ {% for property in parent.properties %}[{{ property.label|default(property.shortname, true)|md }}]({{ property.href }}){% if not loop.last %}, {% endif %}{% endfor %}
+_{{ labels['Properties from'] }} [{{ parent.label|capitalize|md }}]({{ parent.href }}):_ {% for property in parent.properties %}[{{ property.label|default(property.shortname, true)|md }}]({{ property.href }}){% if not loop.last %}, {% endif %}{% endfor %}
 
 {% endif %}
 {% endfor %}
