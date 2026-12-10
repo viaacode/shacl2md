@@ -119,6 +119,8 @@ venv.bak/
 
 # mkdocs documentation
 /site
+examples/site/
+examples/docs/reference/
 
 # mypy
 .mypy_cache/
