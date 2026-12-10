@@ -1,3 +1,6 @@
+from rdflib.plugins.sparql import prepareQuery
+
+
 def _localized(subject, predicate, variable):
     """Use untagged text only when this predicate has no requested translation."""
     return f"""OPTIONAL {{
@@ -28,7 +31,7 @@ WHERE {
 LIMIT 1
 """
 
-GET_AUTHORS = """
+GET_AUTHORS = prepareQuery("""
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX schema: <https://schema.org/>
 SELECT DISTINCT ?label ?email
@@ -37,9 +40,9 @@ WHERE {
     ?a schema:name ?label.
     OPTIONAL { ?a schema:email ?email. }
 }
-"""
+""")
 
-GET_CLASS = f"""
+GET_CLASS = prepareQuery(f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -57,9 +60,9 @@ WHERE {{
         ) AS ?description
     )
 }}
-"""
+""")
 
-GET_CLASSES = f"""
+GET_CLASSES = prepareQuery(f"""
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
@@ -82,9 +85,9 @@ WHERE {{
     )
 }}
 ORDER BY ?label
-"""
+""")
 
-GET_SUBCLASSES = f"""
+GET_SUBCLASSES = prepareQuery(f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 SELECT DISTINCT ?iri ?label ?description
 WHERE {{
@@ -95,9 +98,9 @@ WHERE {{
 
 }}
 ORDER BY ?label
-"""
+""")
 
-GET_SUPERCLASSES = f"""
+GET_SUPERCLASSES = prepareQuery(f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 SELECT DISTINCT ?iri ?label ?description
 WHERE {{
@@ -107,9 +110,9 @@ WHERE {{
     {_localized('?iri', 'rdfs:comment', '?description')}
 }}
 ORDER BY ?label
-"""
+""")
 
-GET_PROPERTIES = f"""
+GET_PROPERTIES = prepareQuery(f"""
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
@@ -153,9 +156,9 @@ WHERE {{
     }}
 }}
 ORDER BY ?label
-"""
+""")
 
-GET_DATATYPES = f"""
+GET_DATATYPES = prepareQuery(f"""
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
@@ -171,9 +174,9 @@ WHERE {{
         BIND("class" AS ?type)
     }}
 }}
-"""
+""")
 
-GET_VALUES = f"""
+GET_VALUES = prepareQuery(f"""
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
@@ -187,13 +190,13 @@ WHERE {{
         {_localized('?iri', 'rdfs:label', '?label')}
     }}
 }}
-"""
+""")
 
-CLASS_EXISTS_CHECK = """
+CLASS_EXISTS_CHECK = prepareQuery("""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 ASK {
     ?shape a sh:NodeShape ;
         sh:targetClass ?iri .
 }
-"""
+""")

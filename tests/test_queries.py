@@ -57,3 +57,21 @@ def test_queries_are_independent_of_input_prefixes(query_graph, name, bindings, 
         expected = list(expected)
         assert expected
         assert list(result) == expected
+
+
+def test_repeated_query_execution_does_not_parse_again(query_graph, monkeypatch):
+    import rdflib.plugins.sparql.processor as processor
+
+    def unexpected_parse(*args, **kwargs):
+        raise AssertionError("Static queries must not be reparsed during execution")
+
+    monkeypatch.setattr(processor, "parseQuery", unexpected_parse)
+    for name, bindings in QUERIES:
+        for _ in range(2):
+            result = query_graph.query(
+                getattr(queries, name), initBindings={"lang": Literal("en"), **bindings},
+            )
+            if name == "CLASS_EXISTS_CHECK":
+                assert result.askAnswer is True
+            else:
+                assert list(result)
