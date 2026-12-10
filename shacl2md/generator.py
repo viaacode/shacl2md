@@ -450,7 +450,7 @@ class ShaclGraph:
             )
             for prop in item.get("properties", []):
                 prop["uniqueLang"] = prop["uniqueLang"] in (True, "true")
-                prop["id"] = identifier(item["iri"] + " " + prop["iri"])
+                prop["id"] = identifier(item["iri"] + " " + prop["path"])
                 prop["href"] = prefix + "#" + prop["id"]
                 for datatype in prop["datatypes"]:
                     decorate(datatype)
@@ -569,6 +569,11 @@ class ShaclGraph:
         """
         snippet_json = {}
         for rdf_class in self.classes:
+            if any(prop.is_complex_path for prop in rdf_class.properties):
+                raise ValueError(
+                    f"Turtle snippets do not support complex SHACL property paths "
+                    f"in {rdf_class.shortname}"
+                )
             if not rdf_class.properties:
                 continue
             snippet_json[f"({self.name}){rdf_class.shortname}"] = {

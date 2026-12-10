@@ -67,6 +67,11 @@ def test_rendering_links_navigation_zoom(tmp_path, make_generator, browser, serv
     assert page.locator(".shacl2md-canvas svg").count() == 1
     assert page.locator(".shacl2md-canvas svg a").count() >= 3
     assert page.locator(".shacl2md-canvas svg").text_content().count("Same") >= 2
+    assert "ex:member" in page.locator(".shacl2md-canvas svg").text_content()
+    if renderer == "mermaid":
+        text = page.locator(".shacl2md-canvas svg").text_content()
+        assert "<tag>" in text
+        assert "&#60;literal&#62;" in text
     assert page.locator(".shacl2md-canvas tag").count() == 0
     viewport = page.locator(".svg-pan-zoom_viewport")
     before = viewport.get_attribute("transform")

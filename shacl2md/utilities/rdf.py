@@ -2,8 +2,8 @@ import json
 from typing import List
 
 from rdflib.graph import Graph
-from rdflib.namespace import Namespace
-from rdflib.term import Literal
+from rdflib.namespace import Namespace, RDF
+from rdflib.term import BNode, Literal, URIRef
 
 from shacl2md.utilities.queries import (
     CLASS_EXISTS_CHECK,
@@ -20,6 +20,55 @@ SHACL = Namespace("http://www.w3.org/ns/shacl#")
 
 def to_shortname(g: Graph, term):
     return term.n3(g.namespace_manager) if term is not None else ""
+
+
+def _path_items(g, head):
+    items, seen = [], set()
+    while head != RDF.nil:
+        if not isinstance(head, (BNode, URIRef)) or head in seen:
+            raise ValueError("Invalid or cyclic SHACL path list")
+        seen.add(head)
+        item = g.value(head, RDF.first, any=False)
+        head = g.value(head, RDF.rest, any=False)
+        if item is None or head is None:
+            raise ValueError("Incomplete SHACL path list")
+        items.append(item)
+    if len(items) < 2:
+        raise ValueError("SHACL path lists require at least two items")
+    return items
+
+
+def property_path(g, path, seen=frozenset()):
+    """Return a full-IRI identity and a readable SHACL path expression."""
+    if isinstance(path, URIRef):
+        return path.n3(), to_shortname(g, path)
+    if not isinstance(path, BNode) or path in seen:
+        raise ValueError("Invalid or cyclic SHACL property path")
+    seen = seen | {path}
+    operators = [
+        (predicate, value, prefix, suffix)
+        for predicate, prefix, suffix in (
+            (SHACL.alternativePath, "", "|"),
+            (SHACL.inversePath, "^", ""),
+            (SHACL.zeroOrMorePath, "", "*"),
+            (SHACL.oneOrMorePath, "", "+"),
+            (SHACL.zeroOrOnePath, "", "?"),
+        )
+        for value in g.objects(path, predicate)
+    ]
+    if (path, RDF.first, None) in g:
+        if operators:
+            raise ValueError("Ambiguous SHACL property path")
+        parts, separator = _path_items(g, path), " / "
+    elif len(operators) == 1:
+        predicate, value, prefix, suffix = operators[0]
+        if predicate != SHACL.alternativePath:
+            return tuple(f"{prefix}({part}){suffix}" for part in property_path(g, value, seen))
+        parts, separator = _path_items(g, value), " | "
+    else:
+        raise ValueError("Unsupported or ambiguous SHACL property path")
+    paths = [property_path(g, part, seen) for part in parts]
+    return tuple("(" + separator.join(parts) + ")" for parts in zip(*paths))
 
 
 class RDFClass:
@@ -89,14 +138,16 @@ class RDFClass:
                 GET_PROPERTIES,
                 initBindings={"lang": Literal(self.lang), "targetClass": self.iri},
             ):
+                path, shortname = property_path(g, prop.iri)
                 property = RDFProperty(
                     prop.iri,
-                    to_shortname(g, prop.iri),
+                    shortname,
                     prop.label,
                     prop.description,
                     prop.min,
                     prop.max,
                     prop.uniqueLang,
+                    path=path if isinstance(prop.iri, BNode) else str(prop.iri),
                 )
                 property.get_datatypes(g, prop.shape, self.lang, g_crosslinks)
                 if not property.datatypes and prop.kind == SHACL.IRI:
@@ -158,6 +209,7 @@ class RDFProperty:
         min,
         max,
         uniqueLang,
+        path=None,
     ):
         self.iri = iri
         self.shortname = shortname
@@ -166,6 +218,8 @@ class RDFProperty:
         self.min = min
         self.max = max
         self.uniqueLang = uniqueLang
+        self.path = path if path is not None else str(iri)
+        self.is_complex_path = isinstance(iri, BNode)
         self.datatypes = []
         self.value_list = []
 

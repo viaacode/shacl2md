@@ -48,6 +48,18 @@
     }
   }
 
+  function decodeMermaidLabels(svg) {
+    // Mermaid 12 leaves entity codes in SVG text; decode once without parsing HTML.
+    for (const label of svg.querySelectorAll('text')) {
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        node.nodeValue = node.nodeValue.replace(/&#(\d{1,7});/g, (entity, value) =>
+          Number(value) <= 0x10ffff ? String.fromCodePoint(Number(value)) : entity);
+      }
+    }
+  }
+
   function panZoom(svg) {
     let panned = false;
     const instance = window.svgPanZoom(svg, {
@@ -85,6 +97,7 @@
         const api = await loadMermaid();
         const { svg } = await api.render(`shacl2md-${++sequence}`, source.textContent);
         canvas.innerHTML = svg;
+        decodeMermaidLabels(canvas.querySelector('svg'));
         linkNodes(canvas.querySelector('svg'), JSON.parse(container.dataset.links));
         source.hidden = true;
       }

@@ -99,6 +99,8 @@ reference.generate(
 
 Each named graph accepts one input or a list of inputs, including `rdflib.Graph` objects. For the CLI, combine multiple files for one graph with commas: `people:models/a.ttl,models/b.ttl`. Local paths use the current working directory. RDFS inputs enrich SHACL documentation; they do not produce standalone RDFS pages.
 
+Property paths are shown as readable expressions, including sequences, alternatives, inverse paths, and repetition. Their anchors remain stable across languages, namespace prefixes, and repeated builds. Malformed paths fail with an error. Turtle snippets require simple property IRIs and reject complex paths.
+
 Options for languages, ontology inputs, validation, version directories, crosslinking, and excluded graphs are available. `ShaclSnippetGenerator` is available from `shacl2md.generator` and `shacl2md`. Both generators accept `no_imports=True` to disable automatic ontology imports.
 
 > [!NOTE]
