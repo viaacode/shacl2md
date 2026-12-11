@@ -1,4 +1,5 @@
 """Opt-in real-browser checks: set SHACL2MD_BROWSER to a Chromium executable."""
+
 import functools
 import json
 import os
@@ -10,23 +11,33 @@ from playwright.sync_api import expect, sync_playwright
 
 from test_generation import build_site
 
-pytestmark = pytest.mark.skipif(not os.environ.get("SHACL2MD_BROWSER"),
-                                reason="Set SHACL2MD_BROWSER to run browser smoke tests")
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("SHACL2MD_BROWSER"),
+    reason="Set SHACL2MD_BROWSER to run browser smoke tests",
+)
 
 
 def wait_for_reset(page, transform):
     # svg-pan-zoom updates asynchronously and rounds its SVG matrix.
-    values = [float(value) for value in transform.removeprefix("matrix(").removesuffix(")").split(",")]
-    page.wait_for_function("""expected => {
+    values = [
+        float(value)
+        for value in transform.removeprefix("matrix(").removesuffix(")").split(",")
+    ]
+    page.wait_for_function(
+        """expected => {
       const matrix = document.querySelector('.svg-pan-zoom_viewport').transform.baseVal.consolidate().matrix;
       return ['a', 'b', 'c', 'd', 'e', 'f'].every((key, index) => Math.abs(matrix[key] - expected[index]) < 0.0001);
-    }""", arg=values)
+    }""",
+        arg=values,
+    )
 
 
 @pytest.fixture
 def browser():
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ["SHACL2MD_BROWSER"], headless=True)
+        browser = playwright.chromium.launch(
+            executable_path=os.environ["SHACL2MD_BROWSER"], headless=True
+        )
         yield browser
         browser.close()
 
@@ -51,10 +62,16 @@ def serve():
 
 
 @pytest.mark.parametrize("renderer", ["mermaid", "plantuml"])
-def test_rendering_links_navigation_zoom(tmp_path, make_generator, browser, serve, renderer):
+def test_rendering_links_navigation_zoom(
+    tmp_path, make_generator, browser, serve, renderer
+):
     if renderer == "plantuml" and not os.environ.get("PLANTUML_TEST_COMMAND"):
         pytest.skip("Set PLANTUML_TEST_COMMAND to render PlantUML")
-    command = json.loads(os.environ["PLANTUML_TEST_COMMAND"]) if renderer == "plantuml" else ["missing"]
+    command = (
+        json.loads(os.environ["PLANTUML_TEST_COMMAND"])
+        if renderer == "plantuml"
+        else ["missing"]
+    )
     make_generator(renderer=renderer, command=command, unusual=True)
     site = build_site(tmp_path)
     url = serve(site)
@@ -87,10 +104,15 @@ def test_rendering_links_navigation_zoom(tmp_path, make_generator, browser, serv
     wait_for_reset(page, before)
     before_url = page.url
     bounds = page.locator(".shacl2md-canvas svg").bounding_box()
-    page.mouse.move(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+    page.mouse.move(
+        bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2
+    )
     page.mouse.down()
-    page.mouse.move(bounds["x"] + bounds["width"] / 2 + 40,
-                    bounds["y"] + bounds["height"] / 2 + 20, steps=5)
+    page.mouse.move(
+        bounds["x"] + bounds["width"] / 2 + 40,
+        bounds["y"] + bounds["height"] / 2 + 20,
+        steps=5,
+    )
     page.mouse.up()
     expect(viewport).not_to_have_attribute("transform", before)
     assert page.url == before_url
@@ -114,7 +136,10 @@ def test_rendering_links_navigation_zoom(tmp_path, make_generator, browser, serv
         page.evaluate("window.shacl2mdDiagrams(); window.shacl2mdDiagrams()")
         assert page.locator(".shacl2md-canvas svg").count() == 1
         assert page.locator("#svg-pan-zoom-controls").count() == 1
-        assert page.locator("pre > code.language-mermaid").last.inner_text() == "leave me alone"
+        assert (
+            page.locator("pre > code.language-mermaid").last.inner_text()
+            == "leave me alone"
+        )
     else:
         assert not any("mermaid@" in request for request in requests)
     link = page.locator('.shacl2md-canvas svg a[href*="organizations/"]').first
@@ -125,7 +150,9 @@ def test_rendering_links_navigation_zoom(tmp_path, make_generator, browser, serv
 
 
 @pytest.mark.parametrize("failure", ["load", "render", "panzoom"])
-def test_mermaid_errors_retain_source(tmp_path, make_generator, browser, serve, failure):
+def test_mermaid_errors_retain_source(
+    tmp_path, make_generator, browser, serve, failure
+):
     make_generator()
     site = build_site(tmp_path)
     url = serve(site)
@@ -133,7 +160,10 @@ def test_mermaid_errors_retain_source(tmp_path, make_generator, browser, serve, 
     if failure == "load":
         page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
     elif failure == "panzoom":
-        page.route("https://cdn.jsdelivr.net/npm/svg-pan-zoom@*/**", lambda route: route.abort())
+        page.route(
+            "https://cdn.jsdelivr.net/npm/svg-pan-zoom@*/**",
+            lambda route: route.abort(),
+        )
     else:
         page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
           document.querySelector('code.language-mermaid').textContent = 'classDiagram\\ninvalid ???';

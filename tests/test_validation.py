@@ -9,12 +9,17 @@ import shacl2md.generator as generator_module
 
 
 def shapes(min_count):
-    return Graph().parse(data=f'''@prefix sh: <http://www.w3.org/ns/shacl#> .
+    return Graph().parse(
+        data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> .
         <urn:Shape> a sh:NodeShape; sh:targetClass <urn:Class>;
-            sh:property [sh:path <urn:name>; sh:minCount {min_count}].''', format="turtle")
+            sh:property [sh:path <urn:name>; sh:minCount {min_count}].""",
+        format="turtle",
+    )
 
 
-@pytest.mark.parametrize("generator_class", [ShaclMarkdownGenerator, ShaclSnippetGenerator])
+@pytest.mark.parametrize(
+    "generator_class", [ShaclMarkdownGenerator, ShaclSnippetGenerator]
+)
 def test_invalid_shapes_stop_before_any_output(tmp_path, generator_class, caplog):
     output = tmp_path / "output"
     generator = generator_class(["en", "nl"], str(output), shacl_shacl_validation=True)
@@ -36,8 +41,11 @@ def test_validation_runs_once_per_graph_before_enrichment(tmp_path, monkeypatch)
     monkeypatch.setattr(generator_module, "validate", track)
     # Enrichment can contain ordinary RDF that is not itself a SHACL schema.
     generator = ShaclMarkdownGenerator(
-        ["en", "nl"], str(tmp_path), shacl_shacl_validation=True,
-        diagram_renderer="mermaid", ontology_graphs=[shapes('"not a count"')],
+        ["en", "nl"],
+        str(tmp_path),
+        shacl_shacl_validation=True,
+        diagram_renderer="mermaid",
+        ontology_graphs=[shapes('"not a count"')],
     )
     generator.generate(first=shapes(1), second=shapes(2))
     assert list(map(str, calls)) == ["first", "second"]
@@ -52,10 +60,20 @@ def test_cli_validation_failure_exits_without_writing(tmp_path):
     source = tmp_path / "invalid.ttl"
     shapes('"many"').serialize(source, format="turtle")
     output = tmp_path / "output"
-    result = CliRunner().invoke(app, [
-        "generate", f"invalid:{source}", "-l", "en", "-o", str(output),
-        "--diagram-renderer", "mermaid", "--shacl_shacl_validation",
-    ])
+    result = CliRunner().invoke(
+        app,
+        [
+            "generate",
+            f"invalid:{source}",
+            "-l",
+            "en",
+            "-o",
+            str(output),
+            "--diagram-renderer",
+            "mermaid",
+            "--shacl_shacl_validation",
+        ],
+    )
     assert result.exit_code != 0
     assert isinstance(result.exception, ValidationFailure)
     assert not output.exists()

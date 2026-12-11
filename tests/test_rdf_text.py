@@ -8,7 +8,8 @@ EX = Namespace("https://example.org/")
 
 @pytest.mark.parametrize("language, prefix", [("en", "English"), ("nl", "Default")])
 def test_text_prefers_translation_then_untagged_values(tmp_path, language, prefix):
-    graph = Graph().parse(data='''
+    graph = Graph().parse(
+        data="""
         @prefix ex: <https://example.org/> .
         @prefix sh: <http://www.w3.org/ns/shacl#> .
         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -35,17 +36,25 @@ def test_text_prefers_translation_then_untagged_values(tmp_path, language, prefi
         ex:OrganizationShape sh:path ex:organization; sh:class ex:Organization .
         ex:organization rdfs:label "Default property", "English property"@en;
             skos:definition "Default property definition", "English property definition"@en .
-    ''', format="turtle")
-    other = Graph().parse(data='''
+    """,
+        format="turtle",
+    )
+    other = Graph().parse(
+        data="""
         @prefix ex: <https://example.org/> .
         @prefix sh: <http://www.w3.org/ns/shacl#> .
         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
         ex:Shape a sh:NodeShape; sh:targetClass ex:Organization .
         ex:Organization rdfs:label "Default organization", "English organization"@en;
             rdfs:comment "Default organization description", "English organization description"@en .
-    ''', format="turtle")
+    """,
+        format="turtle",
+    )
     generator = ShaclMarkdownGenerator(
-        [language], str(tmp_path), diagram_renderer="mermaid", crosslink_between_graphs=True,
+        [language],
+        str(tmp_path),
+        diagram_renderer="mermaid",
+        crosslink_between_graphs=True,
     )
     generator.generate(people=graph, organizations=other)
     classes = {item.iri: item for item in generator.pages["people", language].classes}
@@ -67,7 +76,10 @@ def test_text_prefers_translation_then_untagged_values(tmp_path, language, prefi
     assert str(organization.label) == f"{prefix} property"
     assert str(organization.description) == f"{prefix} property definition"
     assert str(organization.datatypes[0].label) == f"{prefix} organization"
-    assert str(classes[EX.Organization].description) == f"{prefix} organization description"
+    assert (
+        str(classes[EX.Organization].description)
+        == f"{prefix} organization description"
+    )
     page = (tmp_path / "people" / language / "index.md").read_text()
     assert f"{prefix} definition" in page
     assert f"{prefix} name" in page
