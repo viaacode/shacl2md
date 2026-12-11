@@ -55,6 +55,8 @@ No Jekyll includes or other diagram plugins are needed. Mermaid source uses stan
 
 Pages use `<output_dir>/<graph>/<language>/index.md`. With `--version_directory`, a graph with version metadata uses `<output_dir>/<version>/<graph>/<language>/index.md`; a graph without it keeps the unversioned path. A missing title falls back to the graph name, and missing metadata is omitted. Both values of MkDocs' `use_directory_urls` are supported. Class anchors use stable identifiers derived from IRIs, independently of labels and languages.
 
+Class documentation is grouped by connected `rdfs:subClassOf` hierarchies. Each hierarchy keeps its own Mermaid or PlantUML diagram above the class sections; unrelated classes appear under **Other classes**. The complete model diagram remains at the top of every page.
+
 MkDocs discovers generated pages automatically. If you configure `nav` explicitly, reference the **Markdown** paths:
 
 ```yaml

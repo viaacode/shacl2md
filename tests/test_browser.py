@@ -81,29 +81,38 @@ def test_rendering_links_navigation_zoom(
     page.goto(url + "/reference/1.0/people/en/")
     page.wait_for_selector("#svg-pan-zoom-controls", timeout=60000)
     assert page.locator(".shacl2md-error").count() == 0
-    assert page.locator(".shacl2md-canvas svg").count() == 1
+    diagrams = page.locator(".shacl2md-diagram")
+    assert diagrams.count() >= 2
+    assert page.locator(".shacl2md-canvas svg").count() == diagrams.count()
+    for index in range(diagrams.count()):
+        diagram = diagrams.nth(index)
+        assert diagram.locator(".shacl2md-canvas svg").count() == 1
+        assert diagram.get_by_role("button", name="Zoom in", exact=True).count() == 1
     assert page.locator(".shacl2md-canvas svg a").count() >= 3
-    assert page.locator(".shacl2md-canvas svg").text_content().count("Same") >= 2
-    assert "ex:member" in page.locator(".shacl2md-canvas svg").text_content()
+    diagram_text = "\n".join(
+        page.locator(".shacl2md-canvas svg").all_text_contents()
+    )
+    assert diagram_text.count("Same") >= 2
+    assert "ex:member" in diagram_text
     if renderer == "mermaid":
-        text = page.locator(".shacl2md-canvas svg").text_content()
-        assert "<tag>" in text
-        assert "&#60;literal&#62;" in text
+        assert "<tag>" in diagram_text
+        assert "&#60;literal&#62;" in diagram_text
     assert page.locator(".shacl2md-canvas tag").count() == 0
-    viewport = page.locator(".svg-pan-zoom_viewport")
+    diagram = diagrams.first
+    viewport = diagram.locator(".svg-pan-zoom_viewport")
     before = viewport.get_attribute("transform")
-    page.get_by_role("button", name="Zoom in", exact=True).click()
+    diagram.get_by_role("button", name="Zoom in", exact=True).click()
     expect(viewport).not_to_have_attribute("transform", before)
-    page.get_by_role("button", name="Reset", exact=True).click()
+    diagram.get_by_role("button", name="Reset", exact=True).click()
     wait_for_reset(page, before)
-    page.get_by_role("button", name="Zoom in", exact=True).focus()
+    diagram.get_by_role("button", name="Zoom in", exact=True).focus()
     page.keyboard.press("Enter")
     expect(viewport).not_to_have_attribute("transform", before)
-    page.get_by_role("button", name="Reset", exact=True).focus()
+    diagram.get_by_role("button", name="Reset", exact=True).focus()
     page.keyboard.press("Space")
     wait_for_reset(page, before)
     before_url = page.url
-    bounds = page.locator(".shacl2md-canvas svg").bounding_box()
+    bounds = diagram.locator(".shacl2md-canvas svg").bounding_box()
     page.mouse.move(
         bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2
     )
@@ -116,12 +125,15 @@ def test_rendering_links_navigation_zoom(
     page.mouse.up()
     expect(viewport).not_to_have_attribute("transform", before)
     assert page.url == before_url
-    page.get_by_role("button", name="Reset", exact=True).click()
+    diagram.get_by_role("button", name="Reset", exact=True).click()
     wait_for_reset(page, before)
     assert sum("svg-pan-zoom@3.5.0" in request for request in requests) == 1
     if renderer == "mermaid":
         assert any("mermaid@12.4.1" in request for request in requests)
-        assert page.locator(".shacl2md-source").is_hidden()
+        assert all(
+            page.locator(".shacl2md-source").nth(index).is_hidden()
+            for index in range(page.locator(".shacl2md-source").count())
+        )
         page.evaluate("""() => {
           window.savedDiagram = document.querySelector('.shacl2md-diagram').cloneNode(true);
           window.savedDiagram.querySelector('.shacl2md-canvas').innerHTML = '';
@@ -134,8 +146,12 @@ def test_rendering_links_navigation_zoom(
         }""")
         page.wait_for_selector("#svg-pan-zoom-controls")
         page.evaluate("window.shacl2mdDiagrams(); window.shacl2mdDiagrams()")
-        assert page.locator(".shacl2md-canvas svg").count() == 1
-        assert page.locator("#svg-pan-zoom-controls").count() == 1
+        assert page.locator(".shacl2md-diagram").first.locator(
+            ".shacl2md-canvas svg"
+        ).count() == 1
+        assert page.locator(".shacl2md-diagram").first.locator(
+            "#svg-pan-zoom-controls"
+        ).count() == 1
         assert (
             page.locator("pre > code.language-mermaid").last.inner_text()
             == "leave me alone"

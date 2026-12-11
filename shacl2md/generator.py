@@ -467,13 +467,138 @@ class ShaclGraph:
                         nodes.setdefault(datatype["iri"], datatype)
         return list(classes.values()), list(nodes.values())
 
-    def generate_puml(self, classes=None, nodes=None):
+    @staticmethod
+    def _class_sort_key(item):
+        return (
+            str(item.get("label") or item.get("shortname") or "").casefold(),
+            str(item["iri"]),
+        )
+
+    def _groups(self, classes):
+        """Split documented classes into deterministic inheritance components."""
+        all_classes = {item["iri"]: item for item in classes}
+        shacl_iris = {str(item.iri) for item in self.classes}
+        local = {
+            iri: item
+            for iri, item in all_classes.items()
+            if not item.get("crosslink")
+        }
+        adjacent = {iri: set() for iri in all_classes}
+        for item in all_classes.values():
+            for parent in item.get("superclasses", []):
+                if parent["iri"] in all_classes:
+                    adjacent[item["iri"]].add(parent["iri"])
+                    adjacent[parent["iri"]].add(item["iri"])
+
+        components = []
+        unseen = set(all_classes)
+        while unseen:
+            start = min(
+                unseen, key=lambda iri: self._class_sort_key(all_classes[iri])
+            )
+            component = set()
+            pending = [start]
+            while pending:
+                iri = pending.pop()
+                if iri not in unseen:
+                    continue
+                unseen.remove(iri)
+                component.add(iri)
+                pending.extend(adjacent[iri] & unseen)
+            components.append(component)
+
+        groups, other = [], []
+        for component in components:
+            documented = [local[iri] for iri in component if iri in local]
+            if not documented:
+                continue
+            has_inheritance = any(adjacent[iri] for iri in component)
+            if not has_inheritance:
+                other.extend(documented)
+                continue
+
+            members = {iri: all_classes[iri] for iri in component}
+            root_candidates = [
+                item for item in members.values() if item["iri"] in shacl_iris
+            ]
+            root_candidate_iris = {item["iri"] for item in root_candidates}
+            roots = [
+                item
+                for item in root_candidates
+                if not any(
+                    parent["iri"] in root_candidate_iris
+                    for parent in item.get("superclasses", [])
+                )
+            ]
+            roots.sort(key=self._class_sort_key)
+            if not roots:  # A cyclic hierarchy has no root.
+                roots = [min(root_candidates, key=self._class_sort_key)]
+
+            # Stable Kahn ordering puts ancestors first and falls back to label/IRI
+            # order for cycles.
+            remaining = set(members)
+            ordered = []
+            while remaining:
+                ready = [
+                    iri
+                    for iri in remaining
+                    if not any(
+                        parent["iri"] in remaining
+                        for parent in members[iri].get("superclasses", [])
+                    )
+                ]
+                if not ready:
+                    ready = list(remaining)
+                for iri in sorted(ready, key=lambda value: self._class_sort_key(members[value])):
+                    remaining.remove(iri)
+                    if iri in local:
+                        ordered.append(members[iri])
+
+            groups.append(
+                {
+                    "title": ", ".join(
+                        str(root.get("label") or root.get("shortname") or root["iri"])
+                        for root in roots
+                    ),
+                    "classes": ordered,
+                }
+            )
+
+        groups.sort(
+            key=lambda group: tuple(
+                self._class_sort_key(item) for item in group["classes"]
+            )
+        )
+        other.sort(key=self._class_sort_key)
+        return groups, other
+
+    def _group_diagram_basename(self, classes):
+        members = "\n".join(sorted(str(item["iri"]) for item in classes))
+        digest = hashlib.sha256(members.encode("utf-8")).hexdigest()[:16]
+        return f"{self.name}-group-{digest}-diagram"
+
+    def _group_model(self, members, classes):
+        all_classes = {item["iri"]: item for item in classes}
+        nodes = {item["iri"]: item for item in members}
+        for item in members:
+            for related in item.get("superclasses", []) + item.get("subclasses", []):
+                if related["iri"] in all_classes:
+                    nodes.setdefault(related["iri"], related)
+            for prop in item.get("properties", []):
+                for datatype in prop.get("datatypes", []):
+                    if datatype.get("type") == "class":
+                        nodes.setdefault(datatype["iri"], datatype)
+        return members, list(nodes.values())
+
+    def generate_puml(self, classes=None, nodes=None, output_basename=None):
         """Render PlantUML with an explicit command; never download or invoke a shell."""
         if classes is None:
             classes, nodes = self._model()
+        output_basename = output_basename or f"{self.name}-diagram"
+        path_component(output_basename)
         code = self.generator.puml_template.render(classes=classes, nodes=nodes)
         directory = Path(self.output_dir)
-        (directory / f"{self.name}-diagram.puml").write_text(code, encoding="utf-8")
+        (directory / f"{output_basename}.puml").write_text(code, encoding="utf-8")
         command = list(self.generator.plantuml_command) + [
             "-tsvg",
             "-pipe",
@@ -512,19 +637,42 @@ class ShaclGraph:
         svg.attrib.pop("width", None)
         svg.attrib.pop("height", None)
         svg_text = etree.tostring(svg, encoding="unicode")
-        (directory / f"{self.name}-diagram.svg").write_text(svg_text, encoding="utf-8")
+        (directory / f"{output_basename}.svg").write_text(svg_text, encoding="utf-8")
         return svg_text
+
+    def _render_diagram(self, classes, nodes, basename):
+        source = self.generator.mermaid_template.render(classes=classes, nodes=nodes)
+        svg_text = (
+            self.generate_puml(classes, nodes, basename)
+            if self.generator.diagram_renderer == "plantuml"
+            else ""
+        )
+        if self.generator.diagram_renderer == "mermaid":
+            (Path(self.output_dir) / f"{basename}.mmd").write_text(
+                source, encoding="utf-8"
+            )
+        return {
+            "diagramText": svg_text,
+            "diagram_source": source,
+            "diagram_links": {node["id"]: node["svg_href"] for node in nodes},
+            "diagram_filename": quote(basename),
+        }
 
     def generate_md(self):
         """Write MkDocs-compatible Markdown and downloadable diagram/RDF assets."""
         classes, nodes = self._model()
         directory = Path(self.output_dir)
         renderer = self.generator.diagram_renderer
-        source = self.generator.mermaid_template.render(classes=classes, nodes=nodes)
-        svg_text = self.generate_puml(classes, nodes) if renderer == "plantuml" else ""
-        if renderer == "mermaid":
-            (directory / f"{self.name}-diagram.mmd").write_text(
-                source, encoding="utf-8"
+        overview = self._render_diagram(classes, nodes, f"{self.name}-diagram")
+        groups, other_classes = self._groups(classes)
+        for group in groups:
+            group_classes, group_nodes = self._group_model(group["classes"], classes)
+            group.update(
+                self._render_diagram(
+                    group_classes,
+                    group_nodes,
+                    self._group_diagram_basename(group_classes),
+                )
             )
         rdf_filename = f"{self.name}.shacl.ttl"
         self.graph.serialize(directory / rdf_filename, format="turtle")
@@ -532,12 +680,14 @@ class ShaclGraph:
             doc=self.doc,
             namespaces=list(self.namespaces),
             classes=classes,
+            groups=groups,
+            other_classes=other_classes,
             renderer=renderer,
-            diagramText=svg_text,
-            diagram_source=source,
-            diagram_links={node["id"]: node["svg_href"] for node in nodes},
+            diagramText=overview["diagramText"],
+            diagram_source=overview["diagram_source"],
+            diagram_links=overview["diagram_links"],
             rdf_filename=quote(rdf_filename),
-            diagram_filename=quote(f"{self.name}-diagram"),
+            diagram_filename=overview["diagram_filename"],
             languages=[
                 (
                     lang,
@@ -617,6 +767,12 @@ class ShaclGraph:
         for c in self.graph.query(
             GET_CLASSES, initBindings={"lang": Literal(self.lang)}
         ):
+            if c.label is None:
+                self.generator.logger.warning("Class %s is missing a label", c.iri)
+            if c.description is None:
+                self.generator.logger.warning(
+                    "Class %s is missing a definition", c.iri
+                )
             c = RDFClass(
                 self.lang,
                 c.iri,
@@ -628,6 +784,25 @@ class ShaclGraph:
             c.get_properties(self.graph, crosslink_graphs)
             c.get_subclasses(self.graph)
             c.get_superclasses(self.graph)
+            for prop in c.properties:
+                if prop.label is None:
+                    self.generator.logger.warning(
+                        "Property %s of class %s is missing a label",
+                        prop.shortname,
+                        c.shortname,
+                    )
+                if prop.description is None:
+                    self.generator.logger.warning(
+                        "Property %s of class %s is missing a definition",
+                        prop.shortname,
+                        c.shortname,
+                    )
+                if not prop.datatypes:
+                    self.generator.logger.warning(
+                        "Property %s of class %s is missing a datatype",
+                        prop.shortname,
+                        c.shortname,
+                    )
             yield c
 
     def _generate_output_dir(self):

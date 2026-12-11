@@ -47,9 +47,9 @@
 
 **{{ labels['Classes'] }}:** {% for class in classes %}[{{ class.label|capitalize|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
 
-{% for class in classes %}
+{% macro class_documentation(class) %}
 {% if not class.crosslink %}
-## <a id="{{ class.id }}"></a>{{ class.label|capitalize|md }} <small>[({{ class.shortname|md }})]({{ class.iri|uri }})</small>
+### <a id="{{ class.id }}"></a>{{ class.label|capitalize|md }} <small>[({{ class.shortname|md }})]({{ class.iri|uri }})</small>
 {% for key, relatives in [('Subclass of', class.superclasses), ('Subclasses', class.subclasses)] %}
 
 {% if relatives %}
@@ -77,7 +77,35 @@ _{{ labels['Properties from'] }} [{{ parent.label|capitalize|md }}]({{ parent.hr
 {% endif %}
 {% endfor %}
 {% endif %}
+{% endmacro %}
+
+{% for group in groups %}
+## {{ group.title|md }} {{ labels['Classes']|lower|md }}
+
+**{{ labels['Classes'] }}:** {% for class in group.classes %}[{{ class.label|capitalize|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
+
+{% if renderer == 'mermaid' %}
+<script type="application/json" class="shacl2md-links">{{ group.diagram_links|tojson }}</script>
+
+```mermaid
+{{ group.diagram_source.rstrip() }}
+```
+{% else %}
+<div class="shacl2md-diagram" data-renderer="{{ renderer }}" data-links='{{ group.diagram_links|tojson }}'>
+<div class="shacl2md-canvas">{{ group.diagramText }}</div>
+</div>
+{% endif %}
+
+[{{ renderer }} source]({{ group.diagram_filename }}.{{ 'mmd' if renderer == 'mermaid' else 'puml' }}){% if renderer == 'plantuml' %} · [SVG]({{ group.diagram_filename }}.svg){% endif %}
+
+{% for class in group.classes %}{{ class_documentation(class) }}{% endfor %}
 {% endfor %}
+
+{% if other_classes %}
+## {{ labels['Other classes'] }}
+
+{% for class in other_classes %}{{ class_documentation(class) }}{% endfor %}
+{% endif %}
 {% if unique_lang %}
 [^1]: {{ labels['Unique language tags required'] }}
 {% endif %}

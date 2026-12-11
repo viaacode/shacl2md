@@ -64,6 +64,8 @@ def test_mermaid_mkdocs_links_and_assets(
     assert '<pre class="shacl2md-source">' not in source
     fenced_source = source.split("```mermaid\n", 1)[1].split("\n```", 1)[0]
     assert fenced_source == (people_dir / "people-diagram.mmd").read_text().rstrip("\n")
+    assert len(list(people_dir.glob("people-group-*.mmd"))) == 1
+    assert source.count("```mermaid\n") == 2
     assert not list(tmp_path.rglob("*.puml")) and not list(tmp_path.rglob("*.svg"))
     assert "--|>" in (people_dir / "people-diagram.mmd").read_text()
     assert (
@@ -120,14 +122,14 @@ def test_mermaid_mkdocs_links_and_assets(
             assert html.fromstring(target_path.read_text()).xpath(
                 "//*[@id=$id]", id=fragment
             ), link
-    links = json.loads(page.xpath('//script[@class="shacl2md-links"]/text()')[0])
-    for link in links.values():
-        target, _, fragment = link.partition("#")
-        destination = page_path.parent / target
-        assert destination.exists()
-        assert html.fromstring(destination.read_text()).xpath(
-            "//*[@id=$id]", id=fragment
-        )
+    for metadata in page.xpath('//script[@class="shacl2md-links"]/text()'):
+        for link in json.loads(metadata).values():
+            target, _, fragment = link.partition("#")
+            destination = page_path.parent / target
+            assert destination.exists()
+            assert html.fromstring(destination.read_text()).xpath(
+                "//*[@id=$id]", id=fragment
+            )
     assert (site / "reference/assets/shacl2md/diagrams.js").exists()
     assert len(generator.pages) == 4
 
