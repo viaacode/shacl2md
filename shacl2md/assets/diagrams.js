@@ -32,6 +32,22 @@
     return mermaid;
   }
 
+  function waitForLayout(element) {
+    const hasLayout = () => {
+      const { width, height } = element.getBoundingClientRect();
+      return width > 0 && height > 0;
+    };
+    if (hasLayout()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const observer = new ResizeObserver(() => {
+        if (!hasLayout()) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(element);
+    });
+  }
+
   function linkNodes(svg, links) {
     for (const [id, href] of Object.entries(links)) {
       // Only generated page paths and anchors may be attached to a node.
@@ -102,6 +118,9 @@
         source.hidden = true;
       }
       await loadPanZoom();
+      // svg-pan-zoom cannot recover if initialized while the page is hidden
+      // during client-side navigation. Wait for the rendered canvas to lay out.
+      await waitForLayout(canvas);
       panZoom(canvas.querySelector('svg'));
     } catch (error) {
       const message = document.createElement('p');
