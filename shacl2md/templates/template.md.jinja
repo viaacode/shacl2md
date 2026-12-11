@@ -36,12 +36,15 @@
 
 ## {{ labels['Namespaces'] }}
 
+<div class="preview-table" markdown="1">
 
 | Prefix | URI |
 | :----- | :-- |
 {% for prefix, iri in namespaces|sort %}
 | {{ prefix|md }} | [{{ iri|md }}]({{ iri|uri }}) |
 {% endfor %}
+
+</div>
 
 ## {{ labels['Classes & Properties'] }}
 
