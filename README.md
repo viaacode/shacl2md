@@ -4,18 +4,18 @@ Generate multilingual SHACL reference pages for an ordinary MkDocs project, with
 
 ## Install and generate
 
-Requires Python 3.9 or newer. Install MkDocs separately from shacl2md:
+Requires Python 3.12 or newer. Set up the project with uv:
 
 ```sh
-pip install shacl2md 'mkdocs>=1.6,<2'
-shacl2md generate people:examples/models/people.ttl organizations:examples/models/organizations.ttl \
+uv sync
+uv run shacl2md generate people:examples/models/people.ttl organizations:examples/models/organizations.ttl \
   -l en -l nl -o examples/docs/reference \
   --ontology_file examples/models/vocabulary.ttl \
   --crosslink --version_directory --diagram-renderer mermaid
-mkdocs build --strict -f examples/mkdocs.yml
+uv run mkdocs build --strict -f examples/mkdocs.yml
 ```
 
-Run these commands from the repository root to build the included example. Run `mkdocs serve -f examples/mkdocs.yml` to preview it. Regenerate the reference pages after changing the RDF inputs; `mkdocs serve` does not run shacl2md automatically.
+Run these commands from the repository root to build the included example. Run `uv run mkdocs serve -f examples/mkdocs.yml` to preview it. Regenerate the reference pages after changing the RDF inputs; `mkdocs serve` does not run shacl2md automatically.
 
 For your own project, choose an output directory **inside** MkDocs' `docs_dir` and add the following to `mkdocs.yml`. The hook path is relative to `mkdocs.yml`; JavaScript and CSS paths are relative to `docs_dir`. This example uses the default `docs_dir: docs`:
 
@@ -73,7 +73,7 @@ If an ontology cannot be retrieved or parsed, the generator logs a warning conta
 Pass `--no-imports` to disable automatic imports:
 
 ```sh
-shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
+uv run shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
   --diagram-renderer mermaid --no-imports
 ```
 
@@ -84,7 +84,7 @@ Explicit ontology inputs supplied with `--ontology_file` or the Python API's `on
 `--diagram-renderer plantuml` is the default. Install a PlantUML executable and its rendering prerequisites (normally Java and Graphviz), or supply a command as repeated arguments:
 
 ```sh
-shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
+uv run shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
   --plantuml-command java --plantuml-command=-jar --plantuml-command tools/plantuml.jar
 ```
 
@@ -131,9 +131,9 @@ Run `shacl2md generate --help` for all CLI options.
 ## Verification
 
 ```sh
-pip install -r requirements-test.txt
-python -m pytest -q
-python -m build --wheel
+uv sync
+uv run pytest -q
+uv build --wheel
 ```
 
 The normal suite builds strict MkDocs sites for both URL modes and versioned/unversioned output, tests CLI/API generation without PlantUML, and checks metadata, multilingual content, enrichment, internal links, and failure diagnostics.
@@ -143,7 +143,7 @@ To include real PlantUML and browser smoke tests, set these environment variable
 ```sh
 export PLANTUML_TEST_COMMAND='["java", "-jar", "/absolute/path/to/plantuml.jar"]'
 export SHACL2MD_BROWSER='/absolute/path/to/chromium-or-chrome'
-python -m pytest -q
+uv run pytest -q
 ```
 
 Browser tests use Playwright with the specified executable and require access to jsDelivr. Test tooling is optional and is not required for Mermaid generation or MkDocs builds. No GitHub Actions workflows are installed.

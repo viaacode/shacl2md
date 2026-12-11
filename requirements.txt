@@ -1,9 +1,0 @@
-Jinja2>=3.1,<4
-rdflib>=6.3,<8
-pyshacl>=0.25,<1
-typer>=0.12,<1
-rich>=13,<16
-lxml>=5,<7
-requests>=2.31,<3
-tqdm>=4.66.3,<5
-typing_extensions>=4.5
