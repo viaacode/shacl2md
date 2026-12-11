@@ -1,3 +1,4 @@
+from glob import glob
 from typing import List, Optional
 
 import typer
@@ -9,12 +10,19 @@ from shacl2md import ShaclMarkdownGenerator, download_jar
 app = typer.Typer(add_completion=False)
 
 
+def expand_file_patterns(paths: List[str]) -> List[str]:
+    expanded = []
+    for path in paths:
+        expanded.extend(sorted(glob(path, recursive=True)) or [path])
+    return expanded
+
+
 @app.command(context_settings={"allow_extra_args": True})
 def generate(
     shacl_files: Annotated[
         List[str],
         typer.Argument(
-            help="The path to SHACL files, with graph name to be processed, in the form of `model_name:./path/to/shacl_file/ttl`",
+            help="The path to SHACL files, with graph name to be processed, in the form of `model_name:./path/to/shacl_file/ttl`; wildcards are supported",
         ),
     ],
     languages: Annotated[
@@ -37,7 +45,7 @@ def generate(
         List[str],
         typer.Option(
             "--ontology_file",
-            help="The path to the ontology files",
+            help="The path to the ontology files; wildcards are supported",
         ),
     ] = [],
     shacl_shacl_validation: Annotated[
@@ -97,7 +105,7 @@ def generate(
     try:
         for shacl_file in shacl_files:
             graph_name, shacl_file_path = shacl_file.rsplit(":", 1)
-            shacl_files_dict[graph_name] = shacl_file_path.split(",")
+            shacl_files_dict[graph_name] = expand_file_patterns(shacl_file_path.split(","))
     except ValueError as e:
         if str(e) == "not enough values to unpack (expected 2, got 1)":
             print(
@@ -115,7 +123,7 @@ def generate(
         jekyll_parent_page=jekyll_parent_page,
         jekyll_layout=jekyll_layout,
         jekyll_nav_order=jekyll_nav_order,
-        ontology_graphs=ontology_files,
+        ontology_graphs=expand_file_patterns(ontology_files),
         diagram_renderer=diagram_renderer,
         plantuml_command=plantuml_command,
         no_imports=no_imports,

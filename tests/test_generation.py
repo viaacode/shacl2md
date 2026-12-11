@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 
 from shacl2md import ShaclMarkdownGenerator, ShaclSnippetGenerator
 from shacl2md.cli import app
+from shacl2md.cli import root as cli_root
 from shacl2md.generator import identifier
 from conftest import EXAMPLES
 
@@ -255,6 +256,38 @@ def test_cli_and_snippets(tmp_path):
     snippets = ShaclSnippetGenerator(["en"], str(tmp_path / "snippets"))
     snippets.generate(people=str(EXAMPLES / "models/people.ttl"))
     assert json.loads((tmp_path / "snippets/people.code-snippets").read_text())
+
+
+def test_cli_expands_file_patterns(tmp_path, monkeypatch):
+    for name in ("b.ttl", "a.ttl"):
+        (tmp_path / name).write_text("")
+
+    captured = {}
+
+    class StubGenerator:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+        def generate(self, **kwargs):
+            captured["shacl_files"] = kwargs
+
+    monkeypatch.setattr(cli_root, "ShaclMarkdownGenerator", StubGenerator)
+    result = CliRunner().invoke(
+        app,
+        [
+            "generate",
+            f"people:{tmp_path / '*.ttl'}",
+            "-l",
+            "en",
+            "--ontology_file",
+            str(tmp_path / "*.ttl"),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    expected = [str(tmp_path / "a.ttl"), str(tmp_path / "b.ttl")]
+    assert captured["ontology_graphs"] == expected
+    assert captured["shacl_files"] == {"people": expected}
 
 
 @pytest.mark.parametrize(
