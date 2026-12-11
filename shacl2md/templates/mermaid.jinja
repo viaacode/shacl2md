@@ -1,24 +1,18 @@
 classDiagram
+{% for node in nodes %}
+    class {{ node.id }}["{{ node.label|mermaid }}"]
+{% endfor %}
 {% for class in classes %}
-class {{class.label|lower|replace(" ", "_")|replace("-", "_")}}
-
-{% if class.superclasses|length > 0 %}
-{% for superclass in class.superclasses %}
-{{class.label|lower|replace(" ", "_")}} --|> {{superclass.label|lower|replace(" ", "_")}}
+{% for parent in class.superclasses %}
+    {{ class.id }} --|> {{ parent.id }}
 {% endfor %}
-{% endif %}
-{% if class.properties|length > 0 %}
-{% for property in properties %}
-{{class.label|lower|replace(" ", "_")}} : {{property.datatype.label}} {{property.label}} 
-{% endfor %}
-{#{% for classtype_label, properties in class.properties|groupby('classtype.label', default="None") -%}
-{% if classtype_label != "None" %}
-{{class.label}} "1" --> "*" {{classtype_label}} : {{properties|join("/", attribute="label")}}
+{% for property in class.properties %}
+{% for datatype in property.datatypes %}
+{% if datatype.type == 'datatype' %}
+    {{ class.id }} : {{ datatype.shortname|mermaid }} {{ property.label|default(property.shortname, true)|mermaid }} [{{ property.min if property.min is not none else '0' }}..{{ property.max if property.max is not none else '*' }}]
 {% else %}
-{% for property in properties %}
-{{class.label}} : {{property.datatype.label}} {{property.label}} 
-{% endfor %}
+    {{ class.id }} --> "{{ property.min if property.min is not none else '0' }}..{{ property.max if property.max is not none else '*' }}" {{ datatype.id }} : {{ property.label|default(property.shortname, true)|mermaid }}
 {% endif %}
-{% endfor %}#}
-{% endif %} 
-{% endfor %} 
+{% endfor %}
+{% endfor %}
+{% endfor %}

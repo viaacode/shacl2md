@@ -1,81 +1,153 @@
-# shacl2md
+# shacl2mkdocs
 
-## Synopsis
-Generates datamodel documentation from SHACL and/or RDFS files.
+Generate multilingual SHACL reference pages for an ordinary MkDocs project, with ontology enrichment, class/property tables, crosslinks, and either PlantUML or browser-rendered Mermaid diagrams. 
 
+## Install and generate
 
-## Documentation
+Requires Python 3.12 or newer. Set up the project with uv:
 
-For more information about the internals of this library: see the automatically generated [documentation](/docs/README.md)
-## Usage:
+```sh
+uv sync
+uv run shacl2md generate people:examples/models/people.ttl organizations:examples/models/organizations.ttl \
+  -l en -l nl -o examples/docs/reference \
+  --ontology_file examples/models/vocabulary.ttl \
+  --crosslink --version_directory --diagram-renderer mermaid
+uv run mkdocs build --strict -f examples/mkdocs.yml
+```
 
-### Python code
+Run these commands from the repository root to build the included example. Run `uv run mkdocs serve -f examples/mkdocs.yml` to preview it. Regenerate the reference pages after changing the RDF inputs; `mkdocs serve` does not run shacl2md automatically.
+
+For your own project, choose an output directory **inside** MkDocs' `docs_dir` and add the following to `mkdocs.yml`. The hook path is relative to `mkdocs.yml`; JavaScript and CSS paths are relative to `docs_dir`. This example uses the default `docs_dir: docs`:
+
+```yaml
+site_name: My SHACL reference
+hooks:
+  - docs/reference/assets/shacl2md/hook.py
+markdown_extensions:
+  - fenced_code
+  - tables
+  - footnotes
+extra_javascript:
+  - reference/assets/shacl2md/diagrams.js
+extra_css:
+  - reference/assets/shacl2md/diagrams.css
+```
+
+The generator copies its packaged browser assets and MkDocs hook to `<output_dir>/assets/shacl2md/`. Register them once in the site configuration, for either renderer. Generate the reference pages before building or serving the site so the hook file exists. 
+
+The `on_page_content` hook can add something like the namespace table's `preview-table` wrapper after Markdown renders to HTML. 
+
 ```python
-sh_md = ShaclMarkdownGenerator(
-    languages=["nl", "en", "fr"],
-    output_dir="./",
-    shacl_shacl_validation=True,
+# hook.py
+import re
+
+def on_page_content(html, **kwargs):
+    return re.sub(
+        r"<!-- shacl2md-namespaces -->\s*(<table>.*?</table>)",
+        r'<div class="preview-table">\1</div>',
+        html,
+        flags=re.DOTALL,
+    )
+```
+
+
+No Jekyll includes or other diagram plugins are needed. Mermaid source uses standard fenced `mermaid` code blocks; separate JSON metadata supplies the documentation links. Enable `fenced_code` so MkDocs preserves these blocks for the initializer. The initializer handles normal page loads and content inserted during client-side navigation, and only touches shacl2md diagrams.
+
+Pages use `<output_dir>/<graph>/<language>/index.md`. With `--version_directory`, a graph with version metadata uses `<output_dir>/<version>/<graph>/<language>/index.md`; a graph without it keeps the unversioned path. A missing title falls back to the graph name, and missing metadata is omitted. Both values of MkDocs' `use_directory_urls` are supported. Class anchors use stable identifiers derived from IRIs, independently of labels and languages.
+
+Class documentation is grouped by connected `rdfs:subClassOf` hierarchies. Each hierarchy keeps its own Mermaid or PlantUML diagram above the class sections; unrelated classes appear under **Other classes**. The complete model diagram remains at the top of every page.
+
+MkDocs discovers generated pages automatically. If you configure `nav` explicitly, reference the **Markdown** paths:
+
+```yaml
+nav:
+  - Home: index.md
+  - People: reference/1.0/people/en/index.md
+  - Organizations: reference/organizations/en/index.md
+```
+
+## Ontology imports
+
+Ontologies referenced by `owl:imports` in the SHACL shapes are loaded automatically, including their own imports. Each successfully imported ontology is loaded once per generator instance, and circular imports are supported. Imported triples enrich all named SHACL graphs.
+
+If an ontology cannot be retrieved or parsed, the generator logs a warning containing its URI and the error, then continues with the remaining imports and documentation generation.
+
+Pass `--no-imports` to disable automatic imports:
+
+```sh
+uv run shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
+  --diagram-renderer mermaid --no-imports
+```
+
+Explicit ontology inputs supplied with `--ontology_file` or the Python API's `ontology_graphs` are still included when automatic imports are disabled.
+
+## Renderers
+
+`--diagram-renderer plantuml` is the default. Install a PlantUML executable and its rendering prerequisites (normally Java and Graphviz), or supply a command as repeated arguments:
+
+```sh
+uv run shacl2md generate people:examples/models/people.ttl -l en -o examples/docs/reference \
+  --plantuml-command java --plantuml-command=-jar --plantuml-command tools/plantuml.jar
+```
+
+The command runs without a shell from the **current working directory**. Relative executable/jar paths are resolved there, not relative to the output directory or `mkdocs.yml`. Rendering errors stop generation with a diagnostic. Nothing is downloaded at import time. The existing explicit `download-plantuml-jar` command remains available; pass its resulting jar path explicitly to use it.
+
+PlantUML pages contain clickable inline SVG and downloads for Turtle, `.puml`, and SVG. Both renderers load svg-pan-zoom 3.5.0 from jsDelivr for pan/zoom controls, so interactive controls require browser CDN access. PlantUML's inline diagram remains visible if that library cannot load. A site's Content Security Policy must allow scripts from `https://cdn.jsdelivr.net`.
+
+`--diagram-renderer mermaid` writes `.mmd` source and Turtle without running PlantUML, Java, Graphviz, Node.js, or a browser. The browser loads the exact [Mermaid 12.4.1 ESM distribution](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4012.4.1) from jsDelivr. Visitors need CDN access and a modern browser supporting that release. A site's Content Security Policy must allow its modules from `https://cdn.jsdelivr.net`.
+
+Mermaid uses strict security mode. The initializer attaches validated internal documentation links after rendering and adds pan/zoom controls. If loading or rendering fails, the page displays an error and keeps the readable source. SVG exists only in the browser; it is not a Mermaid build artifact.
+
+## Python API
+
+```python
+from shacl2md import ShaclMarkdownGenerator
+
+reference = ShaclMarkdownGenerator(
+    languages=["en", "nl"],
+    output_dir="examples/docs/reference",
     version_directory=True,
     crosslink_between_graphs=True,
-    ontology_graphs=[
-        "/datamodels/ontologies/dct.rdfs.ttl",
-        "/datamodels/ontologies/ebucore.rdfs.ttl",
-        "/datamodels/ontologies/edm.rdfs.ttl",
-        "/datamodels/ontologies/foaf.rdfs.ttl",
-        "/datamodels/ontologies/org.rdfs.ttl",
-        "/datamodels/ontologies/premis.rdfs.ttl",
-        "/datamodels/ontologies/prov.rdfs.ttl",
-        "/datamodels/ontologies/rdf.rdfs.ttl",
-        "/datamodels/ontologies/schema.rdfs.ttl",
-        "/datamodels/ontologies/seq.rdfs.ttl",
-        "/datamodels/ontologies/skos.rdfs.ttl",
-        "/datamodels/ontologies/skos-xl.rdfs.ttl",
-        "/datamodels/organizations/organizations.rdfs.ttl",
-        "/datamodels/organizations/organization-roles.skos.ttl",
-        "/datamodels/organizations/organization-types.skos.ttl",
-        "/datamodels/objects/objects.rdfs.ttl",
-
-    ]
+    ontology_graphs=["examples/models/vocabulary.ttl"],
+    no_imports=False,  # Set True to skip automatic owl:imports loading.
+    diagram_renderer="mermaid",  # or "plantuml" (the default)
+    # plantuml_command=["java", "-jar", "tools/plantuml.jar"],
 )
-sh_md.generate(organization="/datamodels/organizations/organizations.shacl.ttl",
-               descriptive="/datamodels/description/description.shacl.ttl",
-               events="/datamodels/events/events.shacl.ttl",
-               object="/datamodels/objects/objects.shacl.ttl",
-               terms="/datamodels/terms/terms.shacl.ttl",)
+reference.generate(
+    people=["examples/models/people.ttl"],
+    organizations="examples/models/organizations.ttl",
+)
 ```
 
-### CLI
-#### Instalation
-```console
-$ pip install shacl2md
+Each named graph accepts one input or a list of inputs, including `rdflib.Graph` objects. For the CLI, combine multiple files for one graph with commas: `people:models/a.ttl,models/b.ttl`. Local paths use the current working directory. RDFS inputs enrich SHACL documentation; they do not produce standalone RDFS pages.
+
+CLI file paths support shell-style wildcards. Quote patterns so the CLI receives the wildcard, for example `--ontology_file 'models/*.ttl'` or `people:'models/*.ttl'`.
+
+Property paths are shown as readable expressions, including sequences, alternatives, inverse paths, and repetition. Their anchors remain stable across languages, namespace prefixes, and repeated builds. Malformed paths fail with an error. Turtle snippets require simple property IRIs and reject complex paths.
+
+Options for languages, ontology inputs, validation, version directories, crosslinking, and excluded graphs are available. `ShaclSnippetGenerator` is available from `shacl2md.generator` and `shacl2md`. Both generators accept `no_imports=True` to disable automatic ontology imports.
+
+> [!NOTE]
+> The library used to work for Jekyll, hence options `jekyll_parent_page`, `jekyll_layout`, and `jekyll_nav_order` remain accepted for compatibility but no longer add Jekyll front matter to generated pages. 
+
+Run `shacl2md generate --help` for all CLI options.
+
+## Verification
+
+```sh
+uv sync
+uv run pytest -q
+uv build --wheel
 ```
 
-#### `shacl2md generate`
+The normal suite builds strict MkDocs sites for both URL modes and versioned/unversioned output, tests CLI/API generation without PlantUML, and checks metadata, multilingual content, enrichment, internal links, and failure diagnostics.
 
-**Usage**:
+To include real PlantUML and browser smoke tests, set these environment variables before running pytest:
 
-```console
-$ shacl2md generate [OPTIONS] SHACL_FILES...
+```sh
+export PLANTUML_TEST_COMMAND='["java", "-jar", "/absolute/path/to/plantuml.jar"]'
+export SHACL2MD_BROWSER='/absolute/path/to/chromium-or-chrome'
+uv run pytest -q
 ```
 
-**Arguments**:
-
-* `SHACL_FILES...`: The path to SHACL files, with graph name to be processed, in the form of `graph_name:./path/to/shacl_file/ttl`  [required]
-
-**Options**:
-
-* `-l, --languages TEXT`: The languages to generate the documentation for  [required]
-* `-o, --output_dir TEXT`: The directory to output the documentation to  [default: ./docs]
-* `--ontology_file TEXT`: The path to the ontology files
-* `--shacl_shacl_validation`: Validate the SHACL files with SHACL
-* `--version_directory`: Create a version directory for the documentation
-* `--crosslink`: Crosslink between graphs
-* `--jekyll_parent_page TEXT`: The parent page for the Jekyll documentation  [default: index]
-* `--jekyll_layout TEXT`: The layout for the Jekyll documentation  [default: default]
-* `--jekyll_nav_order INTEGER`: The navigation order for the Jekyll documentation  [default: 1]
-* `--help`: Show this message and exit.
-
-
-
-## Result example
-[developer.meemoo.be](https://developer.meemoo.be/)
+Browser tests use Playwright with the specified executable and require access to jsDelivr. Test tooling is optional and is not required for Mermaid generation or MkDocs builds. No GitHub Actions workflows are installed.

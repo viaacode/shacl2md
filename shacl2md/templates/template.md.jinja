@@ -1,116 +1,114 @@
----
-{% for k, v in frontmatter.items() %}
-{{k}}: {% if v is number or v is boolean %}{{v}}{% else %}"{{v}}"{% endif %}
+# {{ doc.title|md }}
 
+{% for key, value in [('Version', doc.version), ('Prior version', doc.prior_version), ('Created', doc.created), ('Last modified', doc.modified)] %}
+{% if value is not none %}
+**{{ labels[key] }}:** {{ value|md }}
+
+{% endif %}
 {% endfor %}
----
-<svg xmlns="http://www.w3.org/2000/svg" style="display: none;"><symbol id="svg-external-link" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-external-link"><title id="svg-external-link-title">(external link)</title><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line> </symbol></svg>
+**{{ labels['SHACL file'] }}:** [{{ rdf_filename }}]({{ rdf_filename }})
 
-{{doc.title}}
-====================
+{% if languages %}
+**{{ labels['Other languages'] }}:** {% for lang, href in languages %}[{{ lang|md }}]({{ href }}){% if not loop.last %}, {% endif %}{% endfor %}
 
-**{{labels['Version']}}:** {{doc.version}}
+{% endif %}
+{% if doc.authors %}
+**{{ labels['Authors'] }}:** {% for author in doc.authors %}{% if author.email %}[{{ author.label|md }}](mailto:{{ author.email|urlencode }}){% else %}{{ author.label|md }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
 
-**{{labels['Prior version']}}:** {{doc.prior_version}}
+{% endif %}
+{% if doc.description %}
+{{ doc.description|md }}
 
-**{{labels['Created']}}:** {{doc.created}}
+{% endif %}
+{% if renderer == 'mermaid' %}
+<script type="application/json" class="shacl2md-links">{{ diagram_links|tojson }}</script>
 
-**{{labels['Last modified']}}:** {{doc.modified}}
+```mermaid
+{{ diagram_source.rstrip() }}
+```
+{% else %}
+<div class="shacl2md-diagram" data-renderer="{{ renderer }}" data-links='{{ diagram_links|tojson }}'>
+<div class="shacl2md-canvas">{{ diagramText }}</div>
+</div>
+{% endif %}
 
-**{{labels['SHACL file']}}:** [{{rdf_filename}}]({{rdf_filename}})
+[{{ renderer }} source]({{ diagram_filename }}.{{ 'mmd' if renderer == 'mermaid' else 'puml' }}){% if renderer == 'plantuml' %} · [SVG]({{ diagram_filename }}.svg){% endif %}
 
-**{{labels['Other languages']}}:**
-{% for lang in languages %}
-{% if loop.index > 1 %}, {% endif %}[{{lang}}](../{{lang}})
+## {{ labels['Namespaces'] }}
+
+<div class="preview-table" markdown="1">
+
+| Prefix | URI |
+| :----- | :-- |
+{% for prefix, iri in namespaces|sort %}
+| {{ prefix|md }} | [{{ iri|md }}]({{ iri|uri }}) |
 {% endfor %}
 
-**{{labels['Authors']}}:**
-{% for author in doc.authors %}
-{% if loop.index > 1 %}, {% endif %}[{{author.label}}](mailto:{{author.email}})
-{% endfor %}
-
-
-{{doc.description}}
-
-<div id="zoom" class="table-wrapper">
-{{diagramText}}
 </div>
 
-## {{labels['Namespaces']}}
+## {{ labels['Classes & Properties'] }}
 
-| Prefix | URI      |
-| :----- | :------- |
-{% for prefix, iri in namespaces|sort %}
-| {{ prefix }}     | [{{iri}}]({{iri}}) |
-{% endfor %}
+**{{ labels['Classes'] }}:** {% for class in classes %}[{{ class.label|capitalize|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
 
-## {{labels['Classes & Properties']}}
+{% macro class_documentation(class) %}
+{% if not class.crosslink %}
+### <a id="{{ class.id }}"></a>{{ class.label|capitalize|md }} <small>[({{ class.shortname|md }})]({{ class.iri|uri }})</small>
+{% for key, relatives in [('Subclass of', class.superclasses), ('Subclasses', class.subclasses)] %}
 
-**{{labels['Classes']}}:** 
-{% for class in classes %}
-{% if loop.index > 1 %} | {% endif %} [{{class.label}}{% if class.crosslink %} <svg class="svg-external-link" viewBox="0 0 24 24" aria-labelledby="svg-external-link-title"><use xlink:href="#svg-external-link"></use></svg>](../{% if output_dir_length == 2 %}../{% endif %}{{class.crosslink}}/{{class.lang}}#{{class.shortname|urlencode}}){:target="_blank"}{% else %}](#{{class.shortname|urlencode}}){% endif %}
-{% endfor %}
+{% if relatives %}
+**{{ labels[key] }}:** {% for relative in relatives %}[{{ relative.label|capitalize|md }}]({{ relative.href }}){% if not loop.last %}, {% endif %}{% endfor %}
 
-{% for class in classes %}
-{% if class.crosslink is none %}
-## <a id="{{class.shortname|urlencode}}"></a>{{class.label}} <small>[({{class.shortname}})]({{class.iri}})</small>
-
-{# **URI:** [{{class.shortname}}]({{class.iri}}) <br> #}
-{% if class.superclasses is defined and class.superclasses|length > 0 %}
-
-**{{labels['Subclass of']}}:** 
-{% for parent in class.superclasses %}
-[{{parent.label}}](#{{parent.shortname|urlencode}})
-{% endfor %}
 {% endif %}
-{% if class.subclasses is defined and class.subclasses|length > 0%}
-
-**{{labels['Subclasses']}}:** 
-{% for child in class.subclasses %}
-{% if loop.index > 1 %}, {% endif %}[{{child.label}}](#{{child.shortname|urlencode}})
 {% endfor %}
+
+{% if class.description %}
+{{ class.description|md }}
+
 {% endif %}
-
-{{class.description if class.description is not none }}
-
-{% if class.properties|length > 0%}
-| {{labels['Property']}} | {{labels['Description']}} | {{labels['Cardinality']}} | {{labels['Datatype']}} |
+{% if class.properties %}
+| {{ labels['Property'] }} | {{ labels['Description'] }} | {{ labels['Cardinality'] }} | {{ labels['Datatype'] }} |
 | :------ | :---------- | :---------- | :------- |
 {% for property in class.properties %}
-| <a id='{{property.shortname|urlencode}}'></a>{{property.label}} <br> <small>[({{property.shortname}})]({{property.iri}})</small> | {{property.description if property.description is not none}} | `{{property.min if property.min is not none else '0'}}..{{property.max if property.max is not none else '*'}}`{{"[^1]" if property.uniqueLang is not none}} | {% for datatype in property.datatypes -%}{% if loop.index > 1 %} _{{labels['or']}}_ {% endif %}{% if datatype.type == "class" %}[{{datatype.label}}{% if datatype.crosslink %} <svg class="svg-external-link" viewBox="0 0 24 24" aria-labelledby="svg-external-link-title"><use xlink:href="#svg-external-link"></use></svg>](../{% if output_dir_length == 2 %}../{% endif %}{{datatype.crosslink}}/{{datatype.lang}}#{{datatype.shortname|urlencode}}){:target="_blank"}{% else %}](#{{datatype.shortname|urlencode}}){% endif %}{% else %}[`{{datatype.shortname}}`]({{datatype.iri}}){% endif %}{% endfor %} {% if property.value_list | length > 0 %}<br>_{{labels['Possible values']}}: {% for value in property.value_list -%}{% if loop.index > 1 %}, {% endif %}[`{{value.shortname}}`]({{value.iri}}){% endfor %}_{% endif %} |
+| <a id="{{ property.id }}"></a>{{ property.label|default(property.shortname, true)|md }} <br> <small>{% if property.is_complex_path %}({{ property.shortname|md }}){% else %}[({{ property.shortname|md }})]({{ property.iri|uri }}){% endif %}</small> | {{ property.description|md }} | `{{ property.min if property.min is not none else '0' }}..{{ property.max if property.max is not none else '*' }}`{{ '[^1]' if property.uniqueLang else '' }} | {% for datatype in property.datatypes %}{% if datatype.type == 'class' %}[{{ datatype.label|default(datatype.shortname, true)|capitalize|md }}]({{ datatype.href }}){% else %}[`{{ datatype.label|default(datatype.shortname, true)|md }}`]({{ datatype.iri|uri }}){% endif %}{% if not loop.last %} _{{ labels['or'] }}_ {% endif %}{% endfor %}{% if property.value_list %}<br>_{{ labels['Possible values'] }}: {% for value in property.value_list %}[{{ value.shortname|md }}]({{ value.iri|uri }}){% if not loop.last %}, {% endif %}{% endfor %}_{% endif %} |
 {% endfor %}
-{% endif %}
 
+{% endif %}
 {% for parent in class.superclasses %}
-{% if parent.properties|length > 0 %}
-_{{labels['Properties from']}} [{{parent.label}}](#{{parent.shortname|urlencode}}):_ {% for property in parent.properties %}{% if loop.index > 1 %}, {% endif %} [{{property.label}}](#{{property.shortname|urlencode}}){% endfor %}
-{% endif %}
+{% if parent.properties %}
+_{{ labels['Properties from'] }} [{{ parent.label|capitalize|md }}]({{ parent.href }}):_ {% for property in parent.properties %}[{{ property.label|default(property.shortname, true)|md }}]({{ property.href }}){% if not loop.last %}, {% endif %}{% endfor %}
 
-
-{% endfor %}
 {% endif %}
 {% endfor %}
-[^1]: {{labels['Unique language tags required']}}
-<style>
-#zoom {
-  height: 60vh;
-  padding: 5px;
-}
+{% endif %}
+{% endmacro %}
 
-#zoom > svg {
-    width: 100%;
-    height: 100%;
-}
+{% for group in groups %}
+## {{ group.title|md }} {{ labels['Classes']|lower|md }}
 
-.svg-external-link {
-  width: 16px;
-  height: 16px;
-}
-</style>
+**{{ labels['Classes'] }}:** {% for class in group.classes %}[{{ class.label|capitalize|md }}]({{ class.href }}){% if not loop.last %} · {% endif %}{% endfor %}
 
-<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.5.0/dist/svg-pan-zoom.min.js"></script>
-<script>
-window.onload = (event) => {
-  svgPanZoom('#zoom > svg', {controlIconsEnabled: true})
-};
-</script>
+{% if renderer == 'mermaid' %}
+<script type="application/json" class="shacl2md-links">{{ group.diagram_links|tojson }}</script>
+
+```mermaid
+{{ group.diagram_source.rstrip() }}
+```
+{% else %}
+<div class="shacl2md-diagram" data-renderer="{{ renderer }}" data-links='{{ group.diagram_links|tojson }}'>
+<div class="shacl2md-canvas">{{ group.diagramText }}</div>
+</div>
+{% endif %}
+
+[{{ renderer }} source]({{ group.diagram_filename }}.{{ 'mmd' if renderer == 'mermaid' else 'puml' }}){% if renderer == 'plantuml' %} · [SVG]({{ group.diagram_filename }}.svg){% endif %}
+
+{% for class in group.classes %}{{ class_documentation(class) }}{% endfor %}
+{% endfor %}
+
+{% if other_classes %}
+## {{ labels['Other classes'] }}
+
+{% for class in other_classes %}{{ class_documentation(class) }}{% endfor %}
+{% endif %}
+{% if unique_lang %}
+[^1]: {{ labels['Unique language tags required'] }}
+{% endif %}
