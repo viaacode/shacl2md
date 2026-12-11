@@ -1,7 +1,7 @@
 import pytest
 from rdflib import Graph, Literal, Namespace
 
-from shacl2md.utilities import queries
+from shacl2md import sparql as queries
 
 EX = Namespace("https://example.org/")
 QUERIES = [
@@ -19,7 +19,8 @@ QUERIES = [
 
 @pytest.fixture
 def query_graph():
-    return Graph().parse(data='''
+    return Graph().parse(
+        data="""
         @prefix ex: <https://example.org/> .
         @prefix sh: <http://www.w3.org/ns/shacl#> .
         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -35,17 +36,23 @@ def query_graph():
             sh:name "Name"; sh:description "Name description" .
         ex:Text rdfs:label "Text" .
         ex:Value rdfs:label "Value" .
-    ''', format="turtle")
+    """,
+        format="turtle",
+    )
 
 
 @pytest.mark.parametrize("name, bindings", QUERIES)
 @pytest.mark.parametrize("rebound", [False, True])
-def test_queries_are_independent_of_input_prefixes(query_graph, name, bindings, rebound):
+def test_queries_are_independent_of_input_prefixes(
+    query_graph, name, bindings, rebound
+):
     graph = Graph(bind_namespaces="none")
     graph += query_graph
     if rebound:
         for prefix in ("rdf", "rdfs", "skos", "sh", "schema", "dct"):
-            graph.bind(prefix, Namespace(f"https://wrong.example/{prefix}/"), replace=True)
+            graph.bind(
+                prefix, Namespace(f"https://wrong.example/{prefix}/"), replace=True
+            )
     options = {"initBindings": {"lang": Literal("en"), **bindings}}
     query = getattr(queries, name)
     expected = query_graph.query(query, **options)
@@ -69,7 +76,8 @@ def test_repeated_query_execution_does_not_parse_again(query_graph, monkeypatch)
     for name, bindings in QUERIES:
         for _ in range(2):
             result = query_graph.query(
-                getattr(queries, name), initBindings={"lang": Literal("en"), **bindings},
+                getattr(queries, name),
+                initBindings={"lang": Literal("en"), **bindings},
             )
             if name == "CLASS_EXISTS_CHECK":
                 assert result.askAnswer is True

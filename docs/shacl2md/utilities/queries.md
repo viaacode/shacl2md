@@ -5,5 +5,6 @@
 [Utilities](./index.md#utilities) /
 Queries
 
-> Auto-generated documentation for [shacl2md.utilities.queries](../../../shacl2md/utilities/queries.py) module.
-- [Queries](#queries)
+Queries are stored as standalone `.sparql` files in
+[shacl2md/sparql](../../../shacl2md/sparql). The package reads and prepares them
+once at import time for reuse during query execution.

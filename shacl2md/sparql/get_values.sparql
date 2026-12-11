@@ -1,0 +1,19 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX schema: <http://schema.org/>
+SELECT ?iri ?label
+WHERE {
+    ?shape sh:in ?n .
+    OPTIONAL{
+        ?n rdf:rest*/rdf:first ?iri
+
+        OPTIONAL {
+        ?iri rdfs:label ?label .
+        FILTER(lang(?label) = ?lang || (lang(?label) = "" && NOT EXISTS {
+            ?iri rdfs:label ?translated .
+            FILTER(lang(?translated) = ?lang)
+        }))
+    }
+    }
+}

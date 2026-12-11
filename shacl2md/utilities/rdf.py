@@ -5,7 +5,7 @@ from rdflib.graph import Graph
 from rdflib.namespace import Namespace, RDF
 from rdflib.term import BNode, Literal, URIRef
 
-from shacl2md.utilities.queries import (
+from shacl2md.sparql import (
     CLASS_EXISTS_CHECK,
     GET_CLASS,
     GET_DATATYPES,

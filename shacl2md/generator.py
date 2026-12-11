@@ -21,7 +21,7 @@ from rdflib.namespace import Namespace, DCTERMS, OWL, RDF
 from rdflib.term import Literal, URIRef
 
 from shacl2md.utilities.lang_labels import get_lang_labels
-from shacl2md.utilities.queries import GET_AUTHORS, GET_CLASSES
+from shacl2md.sparql import GET_AUTHORS, GET_CLASSES
 from shacl2md.utilities.rdf import RDFClass, to_shortname
 
 SHACL = Namespace("http://www.w3.org/ns/shacl#")

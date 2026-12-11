@@ -1,2 +1,3 @@
 include shacl2md/templates/*
 include shacl2md/assets/*
+include shacl2md/sparql/*.sparql
