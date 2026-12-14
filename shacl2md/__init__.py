@@ -3,7 +3,7 @@ import os
 import requests
 from tqdm import tqdm
 
-from shacl2md.generator import ShaclMarkdownGenerator
+from shacl2md.generator import ShaclMarkdownGenerator, ShaclSnippetGenerator
 
 PLANTUML_JAR_URL="https://github.com/plantuml/plantuml/releases/download/v1.2023.11/plantuml-{}.jar"
 PLANTUML_VERSION="1.2023.11"
@@ -56,18 +56,3 @@ def download_jar(version= PLANTUML_VERSION):
         print('WARNING!!! download_jar() caught '
               + f'a {type(exc)} exception and passed it on.')
         raise
-
-# Checks if PlantUML is not installed. Installs it if so.
-try:
-    if not has_jar():  # PlantUML not installed.
-        print('No PlantUML jar has been found'
-              + ' in the installation folder.')
-        download_jar()
-except requests.ConnectionError as err:
-    print(f' A {type(err)} exception has been raised. \n'
-          + 'Installation unsuccessful!!!')
-    raise
-except requests.Timeout as exc:
-    print(f' A {type(exc)} exception has been raised. \n'
-          + 'Installation unsuccessful!!!')
-    raise

@@ -1,0 +1,21 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT DISTINCT ?iri ?label ?description
+WHERE {
+    ?child   rdfs:subClassOf ?iri .
+    ?iri a rdfs:Class.
+    OPTIONAL {
+        ?iri rdfs:label ?label .
+        FILTER(lang(?label) = ?lang || (lang(?label) = "" && NOT EXISTS {
+            ?iri rdfs:label ?translated .
+            FILTER(lang(?translated) = ?lang)
+        }))
+    }
+    OPTIONAL {
+        ?iri rdfs:comment ?description .
+        FILTER(lang(?description) = ?lang || (lang(?description) = "" && NOT EXISTS {
+            ?iri rdfs:comment ?translated .
+            FILTER(lang(?translated) = ?lang)
+        }))
+    }
+}
+ORDER BY ?label

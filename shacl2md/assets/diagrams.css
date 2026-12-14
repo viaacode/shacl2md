@@ -1,0 +1,7 @@
+.shacl2md-canvas:has(svg) { height: 60vh; min-height: 20rem; }
+.shacl2md-canvas > svg { width: 100%; height: 100%; touch-action: none; }
+.shacl2md-canvas svg a { cursor: pointer; }
+.svg-pan-zoom-control[role="button"]:focus-visible { outline: 2px solid currentColor; }
+.shacl2md-source { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shacl2md-source[hidden] { display: none; }
+.shacl2md-error { border: 1px solid currentColor; padding: .75rem; color: #b3261e; }

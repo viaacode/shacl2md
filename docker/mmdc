@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+exec /opt/mermaid/bin/mmdc \
+    --puppeteerConfigFile /etc/mermaid/puppeteer.json \
+    "$@"

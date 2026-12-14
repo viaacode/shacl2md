@@ -1,0 +1,20 @@
+@prefix ex: <https://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix pav: <http://purl.org/pav/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:people a owl:Ontology ;
+    dct:title "People"@en, "Personen"@nl ;
+    dct:description "People and their organizations."@en ;
+    pav:version "1.0" .
+ex:PersonShape a sh:NodeShape ; sh:targetClass ex:Person ;
+    sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "Name"@en, "Naam"@nl ],
+    [ sh:path ex:worksFor ; sh:class ex:Organization ; sh:minCount 0 ; sh:maxCount 2 ;
+        sh:name "Works for"@en, "Werkt voor"@nl ] .
+ex:Person a rdfs:Class ; rdfs:subClassOf ex:Agent ;
+    rdfs:label "Person"@en, "Persoon"@nl .
+ex:Agent a rdfs:Class ; rdfs:label "Agent"@en, "Agent"@nl .

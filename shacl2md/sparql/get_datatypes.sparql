@@ -1,0 +1,27 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+SELECT DISTINCT ?iri ?label ?type ?kind
+WHERE {
+    {
+        ?shape sh:or*/rdf:rest*/rdf:first*/sh:datatype ?iri .
+        OPTIONAL {
+        ?iri rdfs:label ?label .
+        FILTER(lang(?label) = ?lang || (lang(?label) = "" && NOT EXISTS {
+            ?iri rdfs:label ?translated .
+            FILTER(lang(?translated) = ?lang)
+        }))
+    }
+        BIND("datatype" AS ?type)
+    } UNION {
+        ?shape sh:or*/rdf:rest*/rdf:first*/sh:class ?iri .
+        OPTIONAL {
+        ?iri rdfs:label ?label .
+        FILTER(lang(?label) = ?lang || (lang(?label) = "" && NOT EXISTS {
+            ?iri rdfs:label ?translated .
+            FILTER(lang(?translated) = ?lang)
+        }))
+    }
+        BIND("class" AS ?type)
+    }
+}

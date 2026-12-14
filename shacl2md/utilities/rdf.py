@@ -2,10 +2,10 @@ import json
 from typing import List
 
 from rdflib.graph import Graph
-from rdflib.namespace import Namespace
-from rdflib.term import Literal
+from rdflib.namespace import Namespace, RDF
+from rdflib.term import BNode, Literal, URIRef
 
-from shacl2md.utilities.queries import (
+from shacl2md.sparql import (
     CLASS_EXISTS_CHECK,
     GET_CLASS,
     GET_DATATYPES,
@@ -22,6 +22,55 @@ def to_shortname(g: Graph, term):
     return term.n3(g.namespace_manager) if term is not None else ""
 
 
+def _path_items(g, head):
+    items, seen = [], set()
+    while head != RDF.nil:
+        if not isinstance(head, (BNode, URIRef)) or head in seen:
+            raise ValueError("Invalid or cyclic SHACL path list")
+        seen.add(head)
+        item = g.value(head, RDF.first, any=False)
+        head = g.value(head, RDF.rest, any=False)
+        if item is None or head is None:
+            raise ValueError("Incomplete SHACL path list")
+        items.append(item)
+    if len(items) < 2:
+        raise ValueError("SHACL path lists require at least two items")
+    return items
+
+
+def property_path(g, path, seen=frozenset()):
+    """Return a full-IRI identity and a readable SHACL path expression."""
+    if isinstance(path, URIRef):
+        return path.n3(), to_shortname(g, path)
+    if not isinstance(path, BNode) or path in seen:
+        raise ValueError("Invalid or cyclic SHACL property path")
+    seen = seen | {path}
+    operators = [
+        (predicate, value, prefix, suffix)
+        for predicate, prefix, suffix in (
+            (SHACL.alternativePath, "", "|"),
+            (SHACL.inversePath, "^", ""),
+            (SHACL.zeroOrMorePath, "", "*"),
+            (SHACL.oneOrMorePath, "", "+"),
+            (SHACL.zeroOrOnePath, "", "?"),
+        )
+        for value in g.objects(path, predicate)
+    ]
+    if (path, RDF.first, None) in g:
+        if operators:
+            raise ValueError("Ambiguous SHACL property path")
+        parts, separator = _path_items(g, path), " / "
+    elif len(operators) == 1:
+        predicate, value, prefix, suffix = operators[0]
+        if predicate != SHACL.alternativePath:
+            return tuple(f"{prefix}({part}){suffix}" for part in property_path(g, value, seen))
+        parts, separator = _path_items(g, value), " | "
+    else:
+        raise ValueError("Unsupported or ambiguous SHACL property path")
+    paths = [property_path(g, part, seen) for part in parts]
+    return tuple("(" + separator.join(parts) + ")" for parts in zip(*paths))
+
+
 class RDFClass:
     def __init__(
         self,
@@ -34,7 +83,7 @@ class RDFClass:
         self.lang: str = lang
         self.iri: str = iri
         self.shortname = shortname
-        self.label = label if label is not None else shortname.split(":", 1)[1]
+        self.label = label if label is not None else shortname.rsplit(":", 1)[-1]
         self.description = description
         self.properties = []
         self.subclasses = []
@@ -89,14 +138,16 @@ class RDFClass:
                 GET_PROPERTIES,
                 initBindings={"lang": Literal(self.lang), "targetClass": self.iri},
             ):
+                path, shortname = property_path(g, prop.iri)
                 property = RDFProperty(
                     prop.iri,
-                    to_shortname(g, prop.iri),
+                    shortname,
                     prop.label,
                     prop.description,
                     prop.min,
                     prop.max,
                     prop.uniqueLang,
+                    path=path if isinstance(prop.iri, BNode) else str(prop.iri),
                 )
                 property.get_datatypes(g, prop.shape, self.lang, g_crosslinks)
                 if not property.datatypes and prop.kind == SHACL.IRI:
@@ -117,7 +168,8 @@ class RDFClass:
         for row in g.query(
             GET_CLASS, initBindings={"lang": Literal(self.lang), "iri": self.iri}
         ):
-            self.label = row.label
+            if row.label is not None:
+                self.label = row.label
             self.description = row.description
 
     def check_crosslink(self, g: Graph, g_crosslinks: List[Graph] = []):
@@ -133,16 +185,6 @@ class RDFClass:
                         self.crosslink = graph.identifier
                     self.get_class_info(graph)
 
-    # # deep copy method
-    # def copy(self):
-    #     copy_class = RDFClass(
-    #         self.lang, self.iri, self.shortname, self.label, self.description
-    #     )
-    #     copy_class.properties = [prop.copy() for prop in self.properties]
-    #     copy_class.subclasses = [sub.copy() for sub in self.subclasses]
-    #     copy_class.superclasses = [sup.copy() for sup in self.superclasses]
-    #     return copy_class
-
     def to_dict(self) -> dict:
         return json.loads(json.dumps(self, default=lambda o: o.__dict__))
 
@@ -157,6 +199,7 @@ class RDFProperty:
         min,
         max,
         uniqueLang,
+        path=None,
     ):
         self.iri = iri
         self.shortname = shortname
@@ -165,6 +208,8 @@ class RDFProperty:
         self.min = min
         self.max = max
         self.uniqueLang = uniqueLang
+        self.path = path if path is not None else str(iri)
+        self.is_complex_path = isinstance(iri, BNode)
         self.datatypes = []
         self.value_list = []
 
@@ -198,18 +243,6 @@ class RDFProperty:
                 )
 
         self.value_list = list(get_values_generator())
-
-    # def copy(self):
-    #     copy_prop = RDFProperty(
-    #         self.iri,
-    #         self.shortname,
-    #         self.label,
-    #         self.description,
-    #         self.min,
-    #         self.max,
-    #     )
-    #     copy_prop.datatypes = [dt.copy() for dt in self.datatypes]
-    #     copy_prop.value_list = [value.copy() for value in self.value_list]
 
     def to_dict(self):
         return json.loads(json.dumps(self, default=lambda o: o.__dict__))
@@ -245,10 +278,6 @@ class RDFValue:
         self.iri = iri
         self.shortname = shortname
         self.label = label
-
-    # def copy(self):
-    #     copy_value = RDFValue(self.iri, self.shortname, self.label)
-    #     return copy_value
 
     def to_dict(self):
         return json.loads(json.dumps(self, default=lambda o: o.__dict__))

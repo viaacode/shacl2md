@@ -1,0 +1,42 @@
+[project]
+name = "shacl2md"
+version = "0.0.0"
+description = "Shacl to Markdown documentation generator"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+keywords = ["documentation"]
+dependencies = [
+    "Jinja2>=3.1,<4",
+    "rdflib>=6.3,<8",
+    "pyshacl>=0.25,<1",
+    "typer>=0.12,<1",
+    "rich>=13,<16",
+    "lxml>=5,<7",
+    "requests>=2.31,<3",
+    "tqdm>=4.66.3,<5",
+    "typing_extensions>=4.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/viaacode/shacl2md"
+
+[project.scripts]
+shacl2md = "shacl2md.cli:app"
+
+[dependency-groups]
+dev = [
+    "build>=1",
+    "mkdocs>=1.6,<2",
+    "playwright>=1.40",
+    "pytest>=8",
+    "twine",
+    "wheel",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "."
