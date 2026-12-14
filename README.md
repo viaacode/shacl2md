@@ -1,6 +1,6 @@
 # shacl2mkdocs
 
-Generate multilingual SHACL reference pages for an ordinary MkDocs project, with ontology enrichment, class/property tables, crosslinks, and either PlantUML or browser-rendered Mermaid diagrams. 
+Generate multilingual SHACL reference pages for an ordinary MkDocs project, with ontology enrichment, class/property tables, crosslinks, and PlantUML or Mermaid diagrams.
 
 ## Install and generate
 
@@ -96,7 +96,9 @@ PlantUML pages contain clickable inline SVG and downloads for Turtle, `.puml`, a
 
 `--diagram-renderer mermaid` writes `.mmd` source and Turtle without running PlantUML, Java, Graphviz, Node.js, or a browser. The browser loads the exact [Mermaid 12.4.1 ESM distribution](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4012.4.1) from jsDelivr. Visitors need CDN access and a modern browser supporting that release. A site's Content Security Policy must allow its modules from `https://cdn.jsdelivr.net`.
 
-Mermaid uses strict security mode. The initializer attaches validated internal documentation links after rendering and adds pan/zoom controls. If loading or rendering fails, the page displays an error and keeps the readable source. SVG exists only in the browser; it is not a Mermaid build artifact.
+`--diagram-renderer rendered-mermaid` uses the Mermaid CLI (`mmdc`) during generation and embeds the resulting SVG, while also writing the `.mmd` source and SVG downloads. The command can be overridden with repeated `--mermaid-command` arguments, for example `--mermaid-command npx --mermaid-command --yes --mermaid-command @mermaid-js/mermaid-cli`. Mermaid CLI needs Node.js and a Puppeteer-compatible browser; generation fails with a diagnostic if it is unavailable.
+
+Browser-rendered Mermaid uses strict security mode. The initializer attaches validated internal documentation links after rendering and adds pan/zoom controls. If loading or rendering fails, the page displays an error and keeps the readable source. In this mode, SVG exists only in the browser; it is not a Mermaid build artifact.
 
 ## Python API
 
@@ -131,6 +133,26 @@ Options for languages, ontology inputs, validation, version directories, crossli
 > The library used to work for Jekyll, hence options `jekyll_parent_page`, `jekyll_layout`, and `jekyll_nav_order` remain accepted for compatibility but no longer add Jekyll front matter to generated pages. 
 
 Run `shacl2md generate --help` for all CLI options.
+
+## Docker
+
+The included image packages the Python environment, Mermaid CLI with Chromium, PlantUML with Java, and Graphviz. Build it from the repository root:
+
+```sh
+docker build -t shacl2md .
+```
+
+Run generation against files in the current directory by mounting the repository at `/workspace`:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD:/workspace" -w /workspace shacl2md \
+  generate people:examples/models/people.ttl \
+  -l en -o examples/docs/reference \
+  --diagram-renderer rendered-mermaid
+```
+
+The same image supports the default PlantUML renderer; use `--diagram-renderer plantuml` when generating those SVGs. The container uses the Debian Chromium executable for Mermaid CLI and passes the flags required to run it in a container.
 
 ## Verification
 

@@ -208,6 +208,7 @@ class ShaclMarkdownGenerator(Generator):
         logger: Logger = None,
         diagram_renderer: str = "plantuml",
         plantuml_command: List[str] = None,
+        mermaid_command: List[str] = None,
         no_imports: bool = False,
     ):
         """
@@ -224,8 +225,11 @@ class ShaclMarkdownGenerator(Generator):
             jekyll_nav_order (int, optional): Jekyll nav order. Defaults to 1.
             ontology_graphs (List[str | Graph], optional): List of ontology files or Graphs, to include with the SHACL shapes, e.g., class definitions or reasoning. Defaults to [].
             logger (Logger, optional): logging.Logger. Defaults to None.
-            diagram_renderer (str, optional): "plantuml" (default) or "mermaid".
+            diagram_renderer (str, optional): "plantuml" (default), "mermaid", or
+                "rendered-mermaid".
             plantuml_command (List[str], optional): Command arguments, resolved from the working directory.
+            mermaid_command (List[str], optional): Mermaid CLI command arguments,
+                resolved from the working directory. Defaults to ["mmdc"].
             no_imports (bool, optional): Disable loading owl:imports. Defaults to False.
         """
         super().__init__(
@@ -241,8 +245,10 @@ class ShaclMarkdownGenerator(Generator):
         self.jekyll_parent_page: str = jekyll_parent_page
         self.jekyll_layout: str = jekyll_layout
         self.jekyll_nav_order: int = jekyll_nav_order
-        if diagram_renderer not in {"plantuml", "mermaid"}:
-            raise ValueError("diagram_renderer must be 'plantuml' or 'mermaid'")
+        if diagram_renderer not in {"plantuml", "mermaid", "rendered-mermaid"}:
+            raise ValueError(
+                "diagram_renderer must be 'plantuml', 'mermaid', or 'rendered-mermaid'"
+            )
         self.diagram_renderer = diagram_renderer
         self.plantuml_command = (
             ["plantuml"] if plantuml_command is None else plantuml_command
@@ -254,6 +260,15 @@ class ShaclMarkdownGenerator(Generator):
         ):
             raise ValueError(
                 "plantuml_command must be a nonempty list of command arguments"
+            )
+        self.mermaid_command = ["mmdc"] if mermaid_command is None else mermaid_command
+        if (
+            not isinstance(self.mermaid_command, (list, tuple))
+            or not self.mermaid_command
+            or not all(isinstance(arg, str) and arg for arg in self.mermaid_command)
+        ):
+            raise ValueError(
+                "mermaid_command must be a nonempty list of command arguments"
             )
 
         self.env = Environment(
@@ -640,13 +655,101 @@ class ShaclGraph:
         (directory / f"{output_basename}.svg").write_text(svg_text, encoding="utf-8")
         return svg_text
 
+    def generate_mermaid(self, source, nodes, output_basename):
+        """Render Mermaid source to SVG through the Mermaid CLI."""
+        path_component(output_basename)
+        directory = Path(self.output_dir)
+        (directory / f"{output_basename}.mmd").write_text(source, encoding="utf-8")
+        command = list(self.generator.mermaid_command) + [
+            "-i",
+            "-",
+            "-o",
+            "-",
+            "--outputFormat",
+            "svg",
+            "--quiet",
+        ]
+        try:
+            result = subprocess.run(
+                command,
+                input=source.encode("utf-8"),
+                capture_output=True,
+                check=True,
+            )
+            parser = etree.XMLParser(
+                ns_clean=True,
+                remove_comments=True,
+                resolve_entities=False,
+                no_network=True,
+            )
+            svg = etree.fromstring(result.stdout, parser)
+            if svg.tag != "{http://www.w3.org/2000/svg}svg":
+                raise ValueError("command did not produce an SVG diagram")
+        except (
+            OSError,
+            subprocess.CalledProcessError,
+            ValueError,
+            etree.XMLSyntaxError,
+        ) as error:
+            detail = (
+                error.stderr.decode("utf-8", errors="replace")
+                if isinstance(error, subprocess.CalledProcessError)
+                else str(error)
+            )
+            raise RuntimeError(
+                f"Mermaid rendering failed for {self.name!r}. "
+                f"Check mermaid_command {self.generator.mermaid_command!r}: {detail}"
+            ) from error
+
+        svg.attrib.pop("style", None)
+        svg.attrib.pop("width", None)
+        svg.attrib.pop("height", None)
+        self._link_mermaid_nodes(svg, nodes)
+        svg_text = etree.tostring(svg, encoding="unicode")
+        (directory / f"{output_basename}.svg").write_text(svg_text, encoding="utf-8")
+        return svg_text
+
+    @staticmethod
+    def _link_mermaid_nodes(svg, nodes):
+        """Add the same internal documentation links as the browser Mermaid mode."""
+        xlink = "http://www.w3.org/1999/xlink"
+        for node in nodes:
+            node_id = node["id"]
+            matches = svg.xpath(
+                "//*[contains(concat(' ', normalize-space(@class), ' '), ' node ') "
+                "and starts-with(@id, $prefix)]",
+                prefix=f"classId-{node_id}-",
+            )
+            if not matches:
+                # Mermaid CLI versions differ in whether the generated SVG id is
+                # included before the class node id.
+                matches = svg.xpath(
+                    "//*[contains(concat(' ', normalize-space(@class), ' '), ' node ') "
+                    "and contains(@id, $prefix)]",
+                    prefix=f"-classId-{node_id}-",
+                )
+            for match in matches[:1]:
+                parent = match.getparent()
+                if parent is None:
+                    continue
+                anchor = etree.Element("{http://www.w3.org/2000/svg}a")
+                anchor.set("href", node["svg_href"])
+                anchor.set(f"{{{xlink}}}href", node["svg_href"])
+                anchor.set("target", "_top")
+                anchor.set("aria-label", f"Documentation for {node['label']}")
+                index = parent.index(match)
+                parent.remove(match)
+                anchor.append(match)
+                parent.insert(index, anchor)
+
     def _render_diagram(self, classes, nodes, basename):
         source = self.generator.mermaid_template.render(classes=classes, nodes=nodes)
-        svg_text = (
-            self.generate_puml(classes, nodes, basename)
-            if self.generator.diagram_renderer == "plantuml"
-            else ""
-        )
+        if self.generator.diagram_renderer == "plantuml":
+            svg_text = self.generate_puml(classes, nodes, basename)
+        elif self.generator.diagram_renderer == "rendered-mermaid":
+            svg_text = self.generate_mermaid(source, nodes, basename)
+        else:
+            svg_text = ""
         if self.generator.diagram_renderer == "mermaid":
             (Path(self.output_dir) / f"{basename}.mmd").write_text(
                 source, encoding="utf-8"

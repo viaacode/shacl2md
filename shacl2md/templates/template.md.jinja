@@ -32,7 +32,7 @@
 </div>
 {% endif %}
 
-[{{ renderer }} source]({{ diagram_filename }}.{{ 'mmd' if renderer == 'mermaid' else 'puml' }}){% if renderer == 'plantuml' %} · [SVG]({{ diagram_filename }}.svg){% endif %}
+[{{ renderer }} source]({{ diagram_filename }}.{{ 'mmd' if renderer in ['mermaid', 'rendered-mermaid'] else 'puml' }}){% if renderer in ['plantuml', 'rendered-mermaid'] %} · [SVG]({{ diagram_filename }}.svg){% endif %}
 
 ## {{ labels['Namespaces'] }}
 
@@ -99,7 +99,7 @@ _{{ labels['Properties from'] }} [{{ parent.label|capitalize|md }}]({{ parent.hr
 </div>
 {% endif %}
 
-[{{ renderer }} source]({{ group.diagram_filename }}.{{ 'mmd' if renderer == 'mermaid' else 'puml' }}){% if renderer == 'plantuml' %} · [SVG]({{ group.diagram_filename }}.svg){% endif %}
+[{{ renderer }} source]({{ group.diagram_filename }}.{{ 'mmd' if renderer in ['mermaid', 'rendered-mermaid'] else 'puml' }}){% if renderer in ['plantuml', 'rendered-mermaid'] %} · [SVG]({{ group.diagram_filename }}.svg){% endif %}
 
 {% for class in group.classes %}{{ class_documentation(class) }}{% endfor %}
 {% endfor %}

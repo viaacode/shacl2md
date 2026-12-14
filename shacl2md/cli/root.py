@@ -70,12 +70,25 @@ def generate(
         ),
     ] = False,
     diagram_renderer: Annotated[
-        str, typer.Option("--diagram_renderer", "--diagram-renderer", help="Diagram renderer: plantuml or mermaid"),
+        str,
+        typer.Option(
+            "--diagram_renderer",
+            "--diagram-renderer",
+            help="Diagram renderer: plantuml, mermaid, or rendered-mermaid",
+        ),
     ] = "plantuml",
     plantuml_command: Annotated[
         List[str], typer.Option("--plantuml_command", "--plantuml-command",
                                help="Command argument; repeat for java, -jar, and the jar path"),
     ] = ["plantuml"],
+    mermaid_command: Annotated[
+        List[str],
+        typer.Option(
+            "--mermaid_command",
+            "--mermaid-command",
+            help="Command argument for rendered-mermaid; repeat for each argument",
+        ),
+    ] = ["mmdc"],
     jekyll_parent_page: Annotated[
         Optional[str],
         typer.Option(
@@ -126,6 +139,7 @@ def generate(
         ontology_graphs=expand_file_patterns(ontology_files),
         diagram_renderer=diagram_renderer,
         plantuml_command=plantuml_command,
+        mermaid_command=mermaid_command,
         no_imports=no_imports,
     )
     shacl2md_generator.generate(**shacl_files_dict)

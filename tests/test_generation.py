@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from lxml import html
@@ -133,6 +134,51 @@ def test_mermaid_mkdocs_links_and_assets(
             )
     assert (site / "reference/assets/shacl2md/diagrams.js").exists()
     assert len(generator.pages) == 4
+
+
+def test_rendered_mermaid_writes_inline_svg_and_source(tmp_path, monkeypatch):
+    person_id = identifier("https://example.org/Person")
+
+    def render(command, **kwargs):
+        assert command == [
+            "fake-mmdc",
+            "-i",
+            "-",
+            "-o",
+            "-",
+            "--outputFormat",
+            "svg",
+            "--quiet",
+        ]
+        assert b"classDiagram" in kwargs["input"]
+        return SimpleNamespace(
+            stdout=(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'
+                f'<g class="node default" id="classId-{person_id}-0"/>'
+                "</svg>"
+            ).encode(),
+            stderr=b"",
+        )
+
+    monkeypatch.setattr("shacl2md.generator.subprocess.run", render)
+    generator = ShaclMarkdownGenerator(
+        ["en"],
+        str(tmp_path),
+        diagram_renderer="rendered-mermaid",
+        mermaid_command=["fake-mmdc"],
+    )
+    generator.generate(people=str(EXAMPLES / "models/people.ttl"))
+
+    page = tmp_path / "people/en/index.md"
+    source = page.read_text()
+    svg = page.with_name("people-diagram.svg").read_text()
+    assert '<div class="shacl2md-diagram" data-renderer="rendered-mermaid"' in source
+    assert "```mermaid" not in source
+    assert '[rendered-mermaid source](people-diagram.mmd) · [SVG](people-diagram.svg)' in source
+    assert '<div class="shacl2md-canvas"><svg' in source
+    assert f'href="index.html#{person_id}"' in svg
+    assert 'width="100"' not in svg and 'height="50"' not in svg
+    assert page.with_name("people-diagram.mmd").exists()
 
 
 def test_labels_ids_escaping_and_multiple_files(tmp_path, make_generator):
